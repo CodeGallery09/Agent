@@ -724,26 +724,29 @@ and is import-free at runtime, so `tests/adapt.test.mjs` pins every channel and 
 `LISTS` — used only by `MemoryRepository` for demo mode and by the tests that pin their figures.)
 
 ### Landing page — `app/page.tsx` + `app/landing.css` + `components/landing/`
-The `/` route. Structure modelled on a studied reference (nav → hero + product board → works-with
-strip → three problem cards → dark engine story → signals → sending standard → lime how-it-works
-band → workspace hub → fit → principles → FAQ → founder-call CTA → footer wordmark), all in
-Flightpath's own copy. Its own design system: warm paper / night / one lime accent; Schibsted
+The `/` route: nav → hero (outcome headline, product board, works-with strip) → problem (three
+cards) → engine (pinned Build / Run / Learn) → account safety (five checks + warm-up) → fit → FAQ
+(five objections) → founder-call CTA → footer wordmark. **Each claim appears once**: an audit
+(2026-12-13) cut Signals, How it works, Workspace and Principles, which repeated the engine and
+safety stories; folding them back in is what made the page too long. Positioning: outcome
+("outbound that runs itself") + differentiator ("without risking your LinkedIn"), in buyer
+language — no internal names (`whenCanSend`, "seat", "at most once") in copy. Its own design system: warm paper / night / one lime accent; Schibsted
 Grotesk (sans), Fraunces italic (the "turn" in each headline), Martian Mono (labels).
 
 | File | What |
 |---|---|
 | `app/page.tsx` (52L) | imports the fonts + `landing.css`, renders the sections inside `<div class="lp">` |
-| `app/landing.css` (575L) | every token and rule, scoped to `.lp`; Lenis's `html.lenis` rules; `.js`-gated reveal states; reduced-motion block |
-| `components/landing/Sections.tsx` (974L) | all sections, **server components**; motion attaches via `data-*` hooks |
+| `app/landing.css` (480L) | every token and rule, scoped to `.lp`; Lenis's `html.lenis` rules; `.js`-gated reveal states; reduced-motion block |
+| `components/landing/Sections.tsx` (~620L) | all sections, **server components**; motion attaches via `data-*` hooks |
 | `components/landing/Screens.tsx` (260L) | product screens in HTML/SVG: hero board, builder canvas (640×460, scaled by `--s`), inbox, analytics — each tagged demo data |
-| `components/landing/Motion.tsx` (401L) | the only animation code: Lenis + GSAP/ScrollTrigger/SplitText, pinned Build/Run/Learn story, horizontal how-it-works track (desktop), scrubbed reveals; full teardown on unmount |
+| `components/landing/Motion.tsx` (357L) | the only animation code: Lenis + GSAP/ScrollTrigger/SplitText, pinned Build/Run/Learn story (desktop), scrubbed reveals; full teardown on unmount |
 | `components/landing/Shader.tsx` (204L) | raw WebGL1 contour-map + flight-path shader (hero and final CTA); adaptive resolution, pauses off-screen |
 | `components/landing/Nav.tsx` (95L) · `links.ts` · `Mark.tsx` | own nav (not the glass `Navbar`), anchor list shared with the footer, lime logo mark |
 
 ### Marketing (classic) — `components/` + `app/`
 The previous landing page now renders at **`/classic`** (`app/classic/page.tsx`); `/book-demo`,
 `/login` and `/signup` still use this system. `lib/site.ts` `NAV_LINKS` point at the new `/`
-anchors (`#engine`, `#how-it-works`, `#faq`, `#founders`).
+anchors (`#engine`, `#safety`, `#faq`, `#founders`).
 `Hero.tsx` (321L, pinned scroll-driven card merge) · `Journey.tsx` (383L) ·
 `WorkflowLibrary.tsx` (440L) · `UntangleFlow.tsx` (212L, rAF-driven untangle) ·
 `WhyFlightpath.tsx` · `FounderBooker.tsx` (468L, preferred-time request, **not** availability) ·
@@ -825,7 +828,7 @@ namespaces, no parameter properties).
 - Lenis is created and destroyed by `Motion.tsx`; `html { scroll-behavior: smooth }` in globals
   fights it, so `landing.css` sets `.lenis.lenis-smooth { scroll-behavior: auto !important }`.
   Anchor links go through Lenis's `anchors` option (offset −84 for the fixed nav).
-- Pinned sections (`[data-story]`, the how-it-works track) only pin at ≥1024px via
+- The pinned section (`[data-story]`) only pins at ≥1024px via
   `gsap.matchMedia`; below that they stack (`.lp-stack` uses `display: contents` + `order` so text
   and screen interleave). Without JS the stacked layout is what renders.
 - Headless Chromium renders WebGL in software; `Shader.tsx` lowers its resolution when frames run

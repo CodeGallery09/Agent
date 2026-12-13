@@ -245,7 +245,7 @@ export function Motion() {
           scrollTrigger: {
             trigger: story,
             start: "center center",
-            end: "+=3000",
+            end: "+=2200",
             pin: true,
             scrub: 0.7,
             invalidateOnRefresh: true,
@@ -294,27 +294,7 @@ export function Motion() {
       });
       cleanups.push(() => mm.revert());
 
-      /* ---------- Signals: the feed arrives as you scroll; the condition decides ---------- */
-      const sig = root.querySelector<HTMLElement>("[data-signals]");
-      if (sig) {
-        const evs = $("[data-ev]", sig);
-        const yes = sig.querySelector<HTMLElement>("[data-yes]");
-        const meter = sig.querySelector<HTMLElement>("[data-meter]");
-        yes?.classList.remove("is-on");
-        const tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: sig,
-            start: "top 70%",
-            end: "bottom 65%",
-            scrub: 0.6,
-            onUpdate: (self) => yes?.classList.toggle("is-on", self.progress > 0.22),
-          },
-        });
-        tl.fromTo(meter, { scaleX: 0 }, { scaleX: 0.4, duration: 1, ease: "none" }, 0);
-        evs.forEach((ev, i) => tl.fromTo(ev, { autoAlpha: 0, x: -36 }, { autoAlpha: i === 4 ? 0.6 : 1, x: 0, duration: 0.6, ease: "power2.out" }, i * 0.3));
-      }
-
-      /* ---------- Guardrails ---------- */
+      /* ---------- Account safety ---------- */
       const std = root.querySelector<HTMLElement>("[data-std]");
       if (std) {
         const rules = $("[data-rule]", std);
@@ -339,30 +319,6 @@ export function Motion() {
           scrollTrigger: { trigger: warm[0].parentElement!, start: "top 85%", end: "bottom 45%", scrub: 0.6 },
         });
       }
-
-      /* ---------- How it works: a horizontal track on desktop ---------- */
-      const how = root.querySelector<HTMLElement>("[data-how]");
-      if (how) {
-        const wrap = how.querySelector<HTMLElement>("[data-track-wrap]")!;
-        const track = how.querySelector<HTMLElement>("[data-track]")!;
-        mm.add("(min-width: 1024px)", () => {
-          how.classList.add("lp-horiz");
-          const dist = () => Math.max(0, track.scrollWidth - (track.parentElement?.clientWidth ?? 0) + 40);
-          gsap.to(track, {
-            x: () => -dist(),
-            ease: "none",
-            scrollTrigger: { trigger: wrap, start: "center center", end: () => `+=${dist()}`, pin: true, scrub: 0.7, invalidateOnRefresh: true },
-          });
-          return () => how.classList.remove("lp-horiz");
-        });
-        gsap.from($("[data-step]", how), { y: 60, opacity: 0, duration: 1, ease: "power3.out", stagger: 0.08, scrollTrigger: { trigger: track, start: "top 85%", once: true } });
-        const tlLine = how.querySelector("[data-tl]");
-        if (tlLine) gsap.to(tlLine, { scaleX: 1, ease: "none", scrollTrigger: { trigger: tlLine, start: "top 85%", end: "top 45%", scrub: 0.6 } });
-      }
-
-      /* ---------- Workspace hub ---------- */
-      const core = root.querySelector("[data-core]");
-      if (core) gsap.to(core, { scale: 1.06, duration: 1.6, ease: "sine.inOut", yoyo: true, repeat: -1 });
 
       /* ---------- Final CTA: rises into place ---------- */
       const fin = root.querySelector("[data-final]");
