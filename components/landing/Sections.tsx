@@ -11,6 +11,7 @@ import { ArrowRight, Check, Clock, Globe, Layers, Video, X } from "lucide-react"
 import { DEMO_HREF, FOUNDER_CALENDLY_URL, LOGIN_HREF } from "@/lib/site";
 import { AnalyticsScreen, HeroBoard, InboxScreen, ScreenTop, StrategyEngine } from "./Screens";
 import { Shader } from "./Shader";
+import { SignalMesh } from "./SignalMesh";
 import { LANDING_LINKS } from "./links";
 import { Mark } from "./Mark";
 
@@ -335,70 +336,22 @@ export function Engine() {
 
 /* ============================================================= Intelligence */
 
-const SIGNALS: [string, string][] = [
-  ["Role", "CFO · 4 months in the seat"],
-  ["Company moment", "Hiring 3 finance roles"],
-  ["What they work on", "FP&A, audit readiness, close"],
-  ["In their words", "“Building finance at Ledgerline”"],
-];
-
 export function Intelligence() {
   return (
     <section className="lp-sec lp-intel" id="intelligence" aria-labelledby="intel-title">
       <div className="lp-wrap">
         <div className="lp-head center">
-          <span className="lp-eyebrow" data-reveal>Persona intelligence</span>
+          <span className="lp-eyebrow" data-reveal>Signal intelligence</span>
           <h2 id="intel-title" className="lp-h2" data-split>
-            Personal at scale. <span className="lp-serif lp-mark">It reads every profile first.</span>
+            Every signal, every channel. <span className="lp-serif lp-mark">One engine.</span>
           </h2>
           <p className="lp-lead" data-reveal>
-            Before anyone hears from you, Flightpath reads who they are: their role, their company&rsquo;s moment, what they
-            work on. Personalisation comes from that, not from a first-name field.
+            Profiles, acceptances, replies, opens, clicks and bounces are captured across LinkedIn and email and combined in
+            one place, so every next move is decided on what is actually happening.
           </p>
         </div>
-        <div className="lp-intel-grid" data-stagger>
-          <div className="lp-panel">
-            <div className="lp-panel-h">
-              <span>01 · The person</span>
-              <span className="lp-tag is-demo">Demo data</span>
-            </div>
-            <div className="lp-person">
-              <span className="lp-av lg" aria-hidden="true">MR</span>
-              <b>Maya Reyes</b>
-              <span>CFO · Ledgerline</span>
-              <span className="lp-muted">Series A fintech · London</span>
-              <span className="lp-persona">Persona · Finance leader, scaling</span>
-            </div>
-          </div>
-          <div className="lp-panel">
-            <div className="lp-panel-h">
-              <span>02 · What it reads</span>
-              <span className="lp-tag" style={{ background: "var(--lime)", color: "var(--lime-ink)" }}>Live</span>
-            </div>
-            <ul className="lp-signals">
-              {SIGNALS.map(([k, v]) => (
-                <li key={k}>
-                  <span>{k}</span>
-                  <b>{v}</b>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="lp-dark lp-writes">
-            <div className="lp-panel-h" style={{ borderColor: "var(--nline)", color: "var(--on-night-3)" }}>
-              <span>03 · What it writes</span>
-              <em className="lp-dev">In development</em>
-            </div>
-            <p className="lp-draft">
-              Maya, <span className="lp-hl">four months into building finance at Ledgerline</span> and{" "}
-              <span className="lp-hl">already hiring three roles</span>. Finance leaders at that stage usually tell us{" "}
-              <span className="lp-hl">the close is what breaks first</span>. Worth comparing notes?
-            </p>
-            <p className="lp-draft-note">
-              Live today: openers quoted from each person&rsquo;s own profile. AI-drafted messages in your voice are in
-              development.
-            </p>
-          </div>
+        <div style={{ marginTop: "clamp(48px, 6vw, 80px)" }} data-reveal>
+          <SignalMesh />
         </div>
       </div>
     </section>

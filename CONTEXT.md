@@ -725,7 +725,7 @@ and is import-free at runtime, so `tests/adapt.test.mjs` pins every channel and 
 
 ### Landing page — `app/page.tsx` + `app/landing.css` + `components/landing/`
 The `/` route: nav → hero → problem (three cards) → engine (pinned Plan / Execute / Learn growth
-loop) → intelligence (person → what it reads → what it writes) → trust (five checks + warm-up) →
+loop) → intelligence (signal infrastructure: sources → engine → pipeline output) → trust (five checks + warm-up) →
 fit → FAQ (five objections) → founder-call CTA → footer wordmark. **Each claim appears once**: an
 audit (2026-12-13) cut Signals, How it works, Workspace and Principles, which repeated the engine
 and safety stories. **Positioning: an AI growth engineer** ("You set the strategy. It runs the
@@ -742,6 +742,7 @@ Grotesk (sans), Fraunces italic (the "turn" in each headline), Martian Mono (lab
 | `components/landing/Sections.tsx` (~710L) | all sections (incl. `Intelligence`), **server components**; motion attaches via `data-*` hooks |
 | `components/landing/Screens.tsx` (~290L) | product screens in HTML/SVG: hero board, **strategy engine** (four inputs → agent → a plan written for one person, with a "because" per step; 640×460, scaled by `--s`; tagged In development), inbox, analytics — each tagged demo data |
 | `components/landing/Motion.tsx` (357L) | the only animation code: Lenis + GSAP/ScrollTrigger/SplitText, pinned Build/Run/Learn story (desktop), scrubbed reveals; full teardown on unmount |
+| `components/landing/SignalMesh.tsx` (~270L, client) | the Intelligence section's signal-infrastructure diagram: 7 source columns (each tile Live / In development / Planned), wires drawn in px from layout offsets with SVG `animateMotion` packets, the engine chip, pipeline output and live-analytics pill |
 | `components/landing/Shader.tsx` (204L) | raw WebGL1 contour-map + flight-path shader (hero and final CTA); adaptive resolution, pauses off-screen |
 | `components/landing/Nav.tsx` (95L) · `links.ts` · `Mark.tsx` | own nav (not the glass `Navbar`), anchor list shared with the footer, lime logo mark |
 
@@ -830,6 +831,7 @@ namespaces, no parameter properties).
 - Lenis is created and destroyed by `Motion.tsx`; `html { scroll-behavior: smooth }` in globals
   fights it, so `landing.css` sets `.lenis.lenis-smooth { scroll-behavior: auto !important }`.
   Anchor links go through Lenis's `anchors` option (offset −84 for the fixed nav).
+- `SignalMesh` measures wire endpoints with `offsetLeft/Top` walked up to the card, not `getBoundingClientRect`: the `data-stagger` reveal translates the columns by 48px while they animate in, and wires measured then pointed at the wrong place.
 - The Plan / Execute / Learn switcher follows the pinned timeline's own labels (`tl.labels.run` / `.learn`), not fixed thirds — the Plan beat's animation is longer than the others, so thirds switched the label before the screen changed.
 - The pinned section (`[data-story]`) only pins at ≥1024px via
   `gsap.matchMedia`; below that they stack (`.lp-stack` uses `display: contents` + `order` so text
