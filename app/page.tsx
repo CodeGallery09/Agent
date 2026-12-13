@@ -5,12 +5,12 @@ import "@fontsource-variable/martian-mono";
 import "./landing.css";
 import { Nav } from "@/components/landing/Nav";
 import { Motion } from "@/components/landing/Motion";
-import { Engine, Faq, FinalCta, Fit, Footer, Hero, Problem, Safety } from "@/components/landing/Sections";
+import { Engine, Faq, FinalCta, Fit, Footer, Hero, Intelligence, Problem, Safety } from "@/components/landing/Sections";
 
 export const metadata: Metadata = {
-  title: "Flightpath — Outbound that runs itself, without risking your LinkedIn",
+  title: "Flightpath — Your AI growth engineer",
   description:
-    "One plan runs your LinkedIn and email follow-up inside safe daily limits, every reply lands in one inbox, and every skipped step is explained. For founders and small B2B sales teams.",
+    "You set the strategy; Flightpath runs the growth. It turns your positioning and ideal customer into audiences, personas and a plan, personalises every touch, executes across LinkedIn and email, and learns what converts.",
 };
 
 /** The landing page. Its own stylesheet (`landing.css`, scoped to `.lp`), fonts and motion
@@ -23,6 +23,7 @@ export default function Home() {
         <Hero />
         <Problem />
         <Engine />
+        <Intelligence />
         <Safety />
         <Fit />
         <Faq />

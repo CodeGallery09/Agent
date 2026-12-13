@@ -12,7 +12,7 @@ export const FOUNDER_CALENDLY_URL = "https://calendly.com/founders0910/30min";
  *  page's anchors (components/landing/links.ts); `/classic` keeps its own section ids. */
 export const NAV_LINKS = [
   { label: "Product", href: "/#engine" },
-  { label: "Account safety", href: "/#safety" },
+  { label: "Intelligence", href: "/#intelligence" },
   { label: "FAQ", href: "/#faq" },
   { label: "Talk to founders", href: "/#founders" },
 ] as const;

@@ -45,18 +45,18 @@ export function Hero() {
       <div className="lp-wrap lp-hero-in">
         <span className="lp-pill" data-intro>
           <b>
-            <span className="lp-pulse" aria-hidden="true" /> LinkedIn + email
+            <span className="lp-pulse" aria-hidden="true" /> AI growth engineer
           </b>
-          For founders and small B2B sales teams
+          For founders and growth teams who&rsquo;d rather set strategy than run it
         </span>
         <h1 id="hero-title" className="lp-h1" data-split="hero">
-          Outbound that runs itself. <span className="lp-serif">Without risking your LinkedIn.</span>
+          You set the strategy. <span className="lp-serif">It runs the growth.</span>
         </h1>
         <div className="lp-hero-row">
           <div data-intro>
             <p className="lp-lead">
-              One plan runs your LinkedIn and email follow-up, inside safe daily limits. Every reply lands in one inbox, and when a
-              step doesn&rsquo;t send, Flightpath tells you why.
+              Give Flightpath your positioning, your ideal customers and your goal. It turns them into audiences, personas and a
+              plan, personalises every touch, executes end to end, and learns what turns conversations into pipeline.
             </p>
             <div className="lp-hero-actions" style={{ marginTop: 28 }}>
               <Cta href={DEMO_HREF} lime>
@@ -67,7 +67,7 @@ export function Hero() {
               </a>
             </div>
             <ul className="lp-checks">
-              {["30-minute founder call", "Hosted sign-in, no passwords stored", "Invite-only access"].map((c) => (
+              {["Strategy in, pipeline out", "Nothing fails silently", "Invite-only access"].map((c) => (
                 <li key={c}>
                   <Check size={13} strokeWidth={3} aria-hidden="true" />
                   {c}
@@ -77,9 +77,9 @@ export function Hero() {
           </div>
           <dl className="lp-facts" data-intro>
             {[
-              ["1", "plan", "LinkedIn + email together"],
-              ["1", "inbox", "for every reply"],
-              ["0", "silent skips", "each one has a reason"],
+              ["Strategy", "You bring", "positioning, ICP, goals"],
+              ["Execution", "It runs", "audiences, personas, every touch"],
+              ["Patterns", "It learns", "what converts, and does more of it"],
             ].map(([n, k, s]) => (
               <div key={k}>
                 <dt>{k}</dt>
@@ -97,7 +97,7 @@ export function Hero() {
       </div>
       <div className="lp-wrap">
         <div className="lp-works" data-reveal>
-          <span className="lbl">Works with today · and what&rsquo;s planned</span>
+          <span className="lbl">Executes through · live today and planned</span>
           {[
             ["LinkedIn", "live"],
             ["Gmail & Google Workspace", "live"],
@@ -124,19 +124,19 @@ export function Problem() {
     <section className="lp-sec" id="problem" aria-labelledby="problem-title">
       <div className="lp-wrap">
         <div className="lp-head center">
-          <span className="lp-eyebrow" data-reveal>Why outbound stalls</span>
+          <span className="lp-eyebrow" data-reveal>Why growth stalls</span>
           <h2 id="problem-title" className="lp-h2" data-split>
-            Deals aren&rsquo;t lost on message one. <span className="lp-serif lp-mark">They&rsquo;re lost on message three.</span>
+            Strategy isn&rsquo;t the bottleneck. <span className="lp-serif lp-mark">Execution is.</span>
           </h2>
           <p className="lp-lead" data-reveal>
-            The follow-up nobody had time to send, across tools that don&rsquo;t talk, with no record of what was missed.
+            Most teams know who they should be talking to and what to say. The plan dies between the deck and the send button.
           </p>
         </div>
         <div className="lp-cards3" data-stagger>
           <article className="lp-pcard">
             <div className="num">
               <span>01</span>
-              <span>The gap</span>
+              <span>The deck</span>
             </div>
             <div className="vis" aria-hidden="true">
               <div className="lp-week" data-week>
@@ -148,8 +148,8 @@ export function Problem() {
                 ))}
               </div>
             </div>
-            <h3 className="lp-h3">Follow-up lives in someone&rsquo;s head.</h3>
-            <p>Monday&rsquo;s list gets its first touch. By Friday the second and third have quietly fallen off.</p>
+            <h3 className="lp-h3">Strategy stays in a slide.</h3>
+            <p>The positioning is sharp on Monday. By Friday, execution has drifted back to whatever was fastest.</p>
           </article>
           <article className="lp-pcard">
             <div className="num">
@@ -172,13 +172,13 @@ export function Problem() {
                 ))}
               </div>
             </div>
-            <h3 className="lp-h3">Five tabs. No single plan.</h3>
-            <p>The list is in one place, the messages in two others, and the next step in nobody&rsquo;s.</p>
+            <h3 className="lp-h3">Execution is a patchwork.</h3>
+            <p>Audiences in one tool, messages in two others, and the next step in nobody&rsquo;s.</p>
           </article>
           <article className="lp-pcard">
             <div className="num">
               <span>03</span>
-              <span>The silence</span>
+              <span>The blind spot</span>
             </div>
             <div className="vis" aria-hidden="true">
               <div className="lp-log">
@@ -196,8 +196,8 @@ export function Problem() {
                 </div>
               </div>
             </div>
-            <h3 className="lp-h3">Nothing tells you what didn&rsquo;t send.</h3>
-            <p>Most tools report what went out. The expensive part is what silently didn&rsquo;t.</p>
+            <h3 className="lp-h3">Nothing learns from it.</h3>
+            <p>What worked last quarter, for which persona, on which channel, is lost. Every campaign starts from zero.</p>
           </article>
         </div>
       </div>
@@ -228,24 +228,38 @@ function Bundle() {
   );
 }
 
-const BEATS = [
+type Beat = { k: string; tail: string; p: string; li: [string, boolean?][] };
+/** `true` on a bullet marks a capability that is in development, and renders its label. */
+const BEATS: Beat[] = [
   {
-    k: "Build",
-    tail: "it.",
-    p: "Drag LinkedIn invites, messages, emails and call tasks onto a canvas, with waits between them.",
-    li: ["Branch on what they did: accepted, replied, opened, clicked", "Reuse message templates across plans", "Or write it as a simple list of touches"],
+    k: "Plan",
+    tail: "the growth.",
+    p: "Your positioning and ideal customer become audiences, personas and a multichannel plan you can read, edit and approve.",
+    li: [
+      ["Audiences assembled from your ICP", true],
+      ["A profile briefing for every person: role, signals, openers", false],
+      ["The plan on a canvas, branching on what each person does", false],
+    ],
   },
   {
-    k: "Run",
-    tail: "it.",
-    p: "Launch sends from your own LinkedIn and mailboxes. When someone replies, their plan stops and the conversation lands in one inbox.",
-    li: ["Answer from the same account, in the same thread", "Out-of-office replies don't stop the plan", "Calls become to-dos for the owner"],
+    k: "Execute",
+    tail: "every touch.",
+    p: "It runs the plan end to end, from your own LinkedIn and mailboxes, inside safe limits. Replies stop the sequence and land in one inbox.",
+    li: [
+      ["Messages written for each person, in your voice", true],
+      ["Paced sends across LinkedIn and email", false],
+      ["Every skipped step explained, never silent", false],
+    ],
   },
   {
     k: "Learn",
-    tail: "from it.",
-    p: "See who was reached, who engaged and who replied, by day and channel, from what actually sent.",
-    li: ["Every touch on a lead's journey, in order", "Each strategy's run log, skips included", "Projections are always marked as estimates"],
+    tail: "what converts.",
+    p: "Every send and reply is measured, so the next plan starts from what worked, not from a blank page.",
+    li: [
+      ["Results by channel and step, from real sends", false],
+      ["A/B splits on any step", false],
+      ["Winning patterns by persona feed the next plan", true],
+    ],
   },
 ];
 
@@ -255,13 +269,12 @@ export function Engine() {
       <Bundle />
       <div className="lp-wrap">
         <div className="lp-head">
-          <span className="lp-eyebrow is-lime" data-reveal>The Flightpath engine</span>
+          <span className="lp-eyebrow is-lime" data-reveal>The growth loop</span>
           <h2 id="engine-title" className="lp-h2" data-split>
-            One plan. Two channels. <span className="lp-serif" style={{ color: "var(--lime)" }}>Every reply.</span>
+            A growth engineer that <span className="lp-serif" style={{ color: "var(--lime)" }}>never stops shipping.</span>
           </h2>
           <p className="lp-lead" data-reveal>
-            Draw the sequence once. Flightpath sends it from your own accounts, reacts to what each lead does, and shows you
-            what came back.
+            Plan, execute, learn, repeat. One loop from strategy to pipeline, running every day without anyone babysitting it.
           </p>
         </div>
         <div className="lp-story lp-stack" data-story>
@@ -275,10 +288,13 @@ export function Engine() {
                   </div>
                   <p>{b.p}</p>
                   <ul>
-                    {b.li.map((l) => (
+                    {b.li.map(([l, next]) => (
                       <li key={l}>
                         <Check size={15} strokeWidth={2.6} aria-hidden="true" />
-                        {l}
+                        <span>
+                          {l}
+                          {next ? <em className="lp-dev">In development</em> : null}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -295,7 +311,7 @@ export function Engine() {
             </div>
             <div className="lp-screens">
               <div className="lp-screen" style={{ order: 1 }} data-screen={0}>
-                <ScreenTop label="Builder · Founder-led outbound" />
+                <ScreenTop label="Growth plan · Fintech CFOs, Series A" />
                 <BuilderCanvas />
               </div>
               <div className="lp-screen" style={{ order: 3 }} data-screen={1}>
@@ -317,6 +333,78 @@ export function Engine() {
   );
 }
 
+/* ============================================================= Intelligence */
+
+const SIGNALS: [string, string][] = [
+  ["Role", "CFO · 4 months in the seat"],
+  ["Company moment", "Hiring 3 finance roles"],
+  ["What they work on", "FP&A, audit readiness, close"],
+  ["In their words", "“Building finance at Ledgerline”"],
+];
+
+export function Intelligence() {
+  return (
+    <section className="lp-sec lp-intel" id="intelligence" aria-labelledby="intel-title">
+      <div className="lp-wrap">
+        <div className="lp-head center">
+          <span className="lp-eyebrow" data-reveal>Persona intelligence</span>
+          <h2 id="intel-title" className="lp-h2" data-split>
+            Personal at scale. <span className="lp-serif lp-mark">It reads every profile first.</span>
+          </h2>
+          <p className="lp-lead" data-reveal>
+            Before anyone hears from you, Flightpath reads who they are: their role, their company&rsquo;s moment, what they
+            work on. Personalisation comes from that, not from a first-name field.
+          </p>
+        </div>
+        <div className="lp-intel-grid" data-stagger>
+          <div className="lp-panel">
+            <div className="lp-panel-h">
+              <span>01 · The person</span>
+              <span className="lp-tag is-demo">Demo data</span>
+            </div>
+            <div className="lp-person">
+              <span className="lp-av lg" aria-hidden="true">MR</span>
+              <b>Maya Reyes</b>
+              <span>CFO · Ledgerline</span>
+              <span className="lp-muted">Series A fintech · London</span>
+              <span className="lp-persona">Persona · Finance leader, scaling</span>
+            </div>
+          </div>
+          <div className="lp-panel">
+            <div className="lp-panel-h">
+              <span>02 · What it reads</span>
+              <span className="lp-tag" style={{ background: "var(--lime)", color: "var(--lime-ink)" }}>Live</span>
+            </div>
+            <ul className="lp-signals">
+              {SIGNALS.map(([k, v]) => (
+                <li key={k}>
+                  <span>{k}</span>
+                  <b>{v}</b>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="lp-dark lp-writes">
+            <div className="lp-panel-h" style={{ borderColor: "var(--nline)", color: "var(--on-night-3)" }}>
+              <span>03 · What it writes</span>
+              <em className="lp-dev">In development</em>
+            </div>
+            <p className="lp-draft">
+              Maya, <span className="lp-hl">four months into building finance at Ledgerline</span> and{" "}
+              <span className="lp-hl">already hiring three roles</span>. Finance leaders at that stage usually tell us{" "}
+              <span className="lp-hl">the close is what breaks first</span>. Worth comparing notes?
+            </p>
+            <p className="lp-draft-note">
+              Live today: openers quoted from each person&rsquo;s own profile. AI-drafted messages in your voice are in
+              development.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* =================================================================== Safety */
 
 export function Safety() {
@@ -331,13 +419,13 @@ export function Safety() {
     <section className="lp-sec" id="safety" aria-labelledby="safety-title">
       <div className="lp-wrap">
         <div className="lp-head">
-          <span className="lp-eyebrow" data-reveal>Account safety</span>
+          <span className="lp-eyebrow" data-reveal>Execution you can trust</span>
           <h2 id="safety-title" className="lp-h2" data-split>
-            Automation that protects <span className="lp-serif lp-mark">the account you sell from.</span>
+            Hands-off execution. <span className="lp-serif lp-mark">Zero silent failures.</span>
           </h2>
           <p className="lp-lead" data-reveal>
-            Most outreach tools optimise for volume. Flightpath sends the way a careful rep would, and never hides what it
-            held back.
+            Autonomous doesn&rsquo;t mean reckless. Every send passes five checks, new accounts warm up slowly, and anything
+            held back is explained.
           </p>
         </div>
         <div className="lp-guard">
@@ -399,10 +487,10 @@ export function Fit() {
         <div className="lp-head">
           <span className="lp-eyebrow" data-reveal>Who it&rsquo;s for</span>
           <h2 id="fit-title" className="lp-h2" data-split>
-            Built for a <span className="lp-serif lp-mark">specific team.</span>
+            Built for teams that want growth, <span className="lp-serif lp-mark">not another tool.</span>
           </h2>
           <p className="lp-lead" data-reveal>
-            Flightpath works best when there&rsquo;s already something worth selling, and follow-up hasn&rsquo;t caught up.
+            Flightpath works best when there&rsquo;s already something worth selling, and execution hasn&rsquo;t kept up.
           </p>
         </div>
         <div className="lp-fit">
@@ -413,10 +501,10 @@ export function Fit() {
             </div>
             <ul className="lp-fitlist" data-stagger>
               {[
-                "You sell B2B and your buyers are reachable on LinkedIn and email",
-                "One to a handful of people do outbound, alongside everything else",
-                "You want sequences that keep running without someone babysitting them",
-                "Your list is your own: people you're allowed to contact",
+                "You know your market and can describe who you sell to",
+                "You want pipeline without building a team to run campaigns first",
+                "You'd rather set the strategy than operate the tools",
+                "Your buyers are B2B and reachable on LinkedIn and email",
               ].map((t, i) => (
                 <li key={t}>
                   <span className="n">0{i + 1}</span>
@@ -437,7 +525,7 @@ export function Fit() {
                 "You need WhatsApp or SMS sending today; both are planned, not built",
                 "You want to blast thousands a day; caps and pacing are deliberate",
                 "You need a CRM sync on day one; HubSpot and Salesforce are planned",
-                "You're looking for bought lists or scraped contacts",
+                "You haven't decided who you sell to yet; strategy has to come first",
               ].map((t) => (
                 <li key={t}>
                   <X size={15} aria-hidden="true" />
@@ -456,24 +544,24 @@ export function Fit() {
 
 const FAQ: [string, string][] = [
   [
-    "How is this different from other LinkedIn automation tools?",
-    "Most are built around volume on one channel. Flightpath runs LinkedIn and email from one plan, paces every account safely by default, and keeps a record of every step that didn't send and why, so a quiet week is never a mystery.",
+    "What do I actually have to do?",
+    "Set the direction: your positioning, who you sell to, and what you're aiming for. Connect your LinkedIn and mailbox, approve the plan, and Flightpath runs it. You step in for the conversations that turn into pipeline.",
   ],
   [
-    "Do I have to give you my LinkedIn password?",
-    "No. Accounts connect through a hosted sign-in run by our LinkedIn and email provider, so your password and two-factor codes stay with them. Flightpath keeps a reference to the connected account, not your credentials.",
+    "What's live today, and what's in development?",
+    "Live: profile briefings for every person, multichannel plans that branch on what people do, paced execution across LinkedIn and email, one inbox, and results by channel and step. In development: audiences assembled from your ICP, AI-drafted messages in your voice, and patterns that feed the next plan. We label which is which everywhere on this page.",
   ],
   [
-    "What does it send today?",
-    "LinkedIn invitations and messages, and email from Gmail, Google Workspace, Outlook, Microsoft 365 or IMAP. Call steps become to-dos. WhatsApp, SMS and CRM sync (HubSpot, Salesforce) are planned, and the product doesn't offer them until they work.",
+    "How is it personalised?",
+    "Each person's profile is read before they're contacted: role, tenure, company moment, what they work on. Openers are quoted from their own profile, so nothing is invented about them. AI drafting builds on the same briefing.",
   ],
   [
-    "What happens when someone replies?",
-    "Their plan stops, the conversation lands in the Inbox, and you answer from the same account in the same thread. Out-of-office replies are noted but don't stop the plan.",
+    "Is my LinkedIn account safe?",
+    "Sign-in is hosted by our provider, so your password never reaches us. Every account sends only in its working hours, under a daily cap, paced across the day, with a 14-day warm-up for new accounts.",
   ],
   [
     "How do I get access?",
-    "Accounts are invite-only for now. Book a 30-minute call with the founders below. If Flightpath fits your outbound, we'll open your workspace.",
+    "Accounts are invite-only for now. Book a 30-minute call with the founders below. If Flightpath fits your growth plan, we'll open your workspace.",
   ],
 ];
 
@@ -520,13 +608,14 @@ export function FinalCta() {
           <div style={{ position: "relative", zIndex: 2 }}>
             <span className="lp-eyebrow is-lime">Talk to the founders</span>
             <h2 id="final-title" className="lp-h2" style={{ marginTop: 20 }} data-split>
-              See your outbound <span className="lp-serif">run itself.</span>
+              Bring the strategy. <span className="lp-serif">We&rsquo;ll run the growth.</span>
             </h2>
             <p className="lp-lead" style={{ marginTop: 20 }}>
-              Thirty minutes with the founders. Bring your current outbound, and leave knowing whether Flightpath fits it.
+              Thirty minutes with the founders. Bring your positioning and your goal, and leave with a view of how Flightpath
+              would execute it.
             </p>
             <ul className="lp-checks">
-              {["Your list, your channels", "No slides", "No commitment"].map((c) => (
+              {["Your market, your goals", "No slides", "No commitment"].map((c) => (
                 <li key={c}>
                   <Check size={13} strokeWidth={3} aria-hidden="true" />
                   {c}
@@ -589,7 +678,7 @@ export function Footer() {
               <Mark /> Flightpath
             </span>
             <p className="tag">
-              Outbound that runs itself. <span className="lp-serif">Safely.</span>
+              You set the strategy. <span className="lp-serif">It runs the growth.</span>
             </p>
           </div>
           <div>

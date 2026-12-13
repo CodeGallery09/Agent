@@ -34,14 +34,14 @@ export function HeroBoard() {
     <div className="lp-board" data-board>
       <div className="lp-board-top">
         <span className="lp-dots" aria-hidden="true"><i /><i /><i /></span>
-        <span className="lp-board-title">Strategies / Founder-led outbound</span>
+        <span className="lp-board-title">Growth plan / Fintech CFOs · Series A</span>
         <span className="lp-tag is-demo" style={{ marginLeft: "auto" }}>Sample · demo data</span>
       </div>
       <div className="lp-board-grid">
         <div className="lp-runs" role="table" aria-label="Sample strategy run, demo data">
           <div className="lp-runs-head" role="row">
             <span role="columnheader">#</span>
-            <span role="columnheader">Audience</span>
+            <span role="columnheader">Person · persona</span>
             <span role="columnheader">Current step</span>
             <span role="columnheader">Status</span>
           </div>
@@ -103,7 +103,7 @@ export function HeroBoard() {
 
 type Node = { id: string; x: number; y: number; c: string; ic: React.ReactNode; t: string; s: string; cond?: boolean };
 const NODES: Node[] = [
-  { id: "aud", x: 320, y: 46, c: "#5b6472", ic: <Users size={10} />, t: "Audience", s: "Founders · UK · 48 leads" },
+  { id: "aud", x: 320, y: 46, c: "#5b6472", ic: <Users size={10} />, t: "Audience", s: "Fintech CFOs · 48 people" },
   { id: "inv", x: 320, y: 140, c: "#0a66c2", ic: "in", t: "LinkedIn invite", s: "Note · 186 / 200 chars" },
   { id: "if", x: 320, y: 236, c: "#d6ff3d", ic: "?", t: "If accepted", s: "within 5 days", cond: true },
   { id: "msg", x: 160, y: 330, c: "#0a66c2", ic: "in", t: "LinkedIn message", s: "Wait 1 day · {first_name}" },

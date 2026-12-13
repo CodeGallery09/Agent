@@ -724,20 +724,22 @@ and is import-free at runtime, so `tests/adapt.test.mjs` pins every channel and 
 `LISTS` — used only by `MemoryRepository` for demo mode and by the tests that pin their figures.)
 
 ### Landing page — `app/page.tsx` + `app/landing.css` + `components/landing/`
-The `/` route: nav → hero (outcome headline, product board, works-with strip) → problem (three
-cards) → engine (pinned Build / Run / Learn) → account safety (five checks + warm-up) → fit → FAQ
-(five objections) → founder-call CTA → footer wordmark. **Each claim appears once**: an audit
-(2026-12-13) cut Signals, How it works, Workspace and Principles, which repeated the engine and
-safety stories; folding them back in is what made the page too long. Positioning: outcome
-("outbound that runs itself") + differentiator ("without risking your LinkedIn"), in buyer
-language — no internal names (`whenCanSend`, "seat", "at most once") in copy. Its own design system: warm paper / night / one lime accent; Schibsted
+The `/` route: nav → hero → problem (three cards) → engine (pinned Plan / Execute / Learn growth
+loop) → intelligence (person → what it reads → what it writes) → trust (five checks + warm-up) →
+fit → FAQ (five objections) → founder-call CTA → footer wordmark. **Each claim appears once**: an
+audit (2026-12-13) cut Signals, How it works, Workspace and Principles, which repeated the engine
+and safety stories. **Positioning: an AI growth engineer** ("You set the strategy. It runs the
+growth.") in growth / strategy / persona / pipeline language, not leads or outbound. The vision
+runs ahead of the product, so unbuilt capabilities (ICP-built audiences, AI-drafted messages,
+pattern learning — there is no LLM in the codebase) carry an `.lp-dev` "In development" label and
+the FAQ says what is live; remove a label when the capability ships. Its own design system: warm paper / night / one lime accent; Schibsted
 Grotesk (sans), Fraunces italic (the "turn" in each headline), Martian Mono (labels).
 
 | File | What |
 |---|---|
 | `app/page.tsx` (52L) | imports the fonts + `landing.css`, renders the sections inside `<div class="lp">` |
 | `app/landing.css` (480L) | every token and rule, scoped to `.lp`; Lenis's `html.lenis` rules; `.js`-gated reveal states; reduced-motion block |
-| `components/landing/Sections.tsx` (~620L) | all sections, **server components**; motion attaches via `data-*` hooks |
+| `components/landing/Sections.tsx` (~710L) | all sections (incl. `Intelligence`), **server components**; motion attaches via `data-*` hooks |
 | `components/landing/Screens.tsx` (260L) | product screens in HTML/SVG: hero board, builder canvas (640×460, scaled by `--s`), inbox, analytics — each tagged demo data |
 | `components/landing/Motion.tsx` (357L) | the only animation code: Lenis + GSAP/ScrollTrigger/SplitText, pinned Build/Run/Learn story (desktop), scrubbed reveals; full teardown on unmount |
 | `components/landing/Shader.tsx` (204L) | raw WebGL1 contour-map + flight-path shader (hero and final CTA); adaptive resolution, pauses off-screen |
@@ -746,7 +748,7 @@ Grotesk (sans), Fraunces italic (the "turn" in each headline), Martian Mono (lab
 ### Marketing (classic) — `components/` + `app/`
 The previous landing page now renders at **`/classic`** (`app/classic/page.tsx`); `/book-demo`,
 `/login` and `/signup` still use this system. `lib/site.ts` `NAV_LINKS` point at the new `/`
-anchors (`#engine`, `#safety`, `#faq`, `#founders`).
+anchors (`#engine`, `#intelligence`, `#faq`, `#founders`).
 `Hero.tsx` (321L, pinned scroll-driven card merge) · `Journey.tsx` (383L) ·
 `WorkflowLibrary.tsx` (440L) · `UntangleFlow.tsx` (212L, rAF-driven untangle) ·
 `WhyFlightpath.tsx` · `FounderBooker.tsx` (468L, preferred-time request, **not** availability) ·

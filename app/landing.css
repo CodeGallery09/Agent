@@ -216,7 +216,7 @@ html.lenis, html.lenis body { height: auto; }
 .lp-facts > div + div { padding-left: 16px; border-left: 1px solid rgb(255 255 255 / 0.12); }
 .lp-facts dt { font: 500 9.5px/1.4 var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--on-night-3); }
 .lp-facts dd { margin: 10px 0 0; }
-.lp-facts dd b { display: block; font: 600 clamp(36px, 4vw, 52px)/1 var(--f-sans); letter-spacing: -0.05em; color: var(--on-night); }
+.lp-facts dd b { display: block; font: 600 clamp(22px, 2.3vw, 32px)/1 var(--f-sans); letter-spacing: -0.035em; color: var(--on-night); }
 .lp-facts dd span { display: block; margin-top: 8px; font-size: 13px; color: var(--on-night-2); }
 
 /* The product board under the hero copy, tilted and lifted flat by scroll. */
@@ -311,7 +311,7 @@ html.lenis, html.lenis body { height: auto; }
 }
 .lp-beats { position: relative; display: grid; }
 .lp-beat { grid-area: 1 / 1; }
-.lp-beat .k { font: 600 clamp(56px, 7vw, 96px)/0.9 var(--f-sans); letter-spacing: -0.05em; }
+.lp-beat .k { font: 600 clamp(44px, 5vw, 72px)/0.95 var(--f-sans); letter-spacing: -0.05em; }
 .lp-beat .k .lp-serif { color: var(--lime); }
 .lp-beat p { margin-top: 18px; color: var(--on-night-2); font-size: 17px; max-width: 34ch; }
 .lp-beat ul { margin-top: 22px; display: grid; gap: 10px; }
@@ -389,6 +389,27 @@ html.lenis, html.lenis body { height: auto; }
 .lp-panel { border-radius: 22px; background: var(--sheet); border: 1px solid var(--line); overflow: hidden; }
 .lp-panel-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; height: 50px; padding: 0 18px; border-bottom: 1px solid var(--line); font: 500 10px/1 var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .lp-rule { display: flex; justify-content: space-between; font: 500 10px/1.4 var(--f-mono); color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+
+/* ---------- Intelligence ---------- */
+.lp-intel { background: var(--paper-2); }
+.lp-intel .lp-panel { background: var(--sheet); }
+.lp-intel-grid { display: grid; gap: 14px; margin-top: clamp(48px, 6vw, 80px); }
+@media (min-width: 960px) { .lp-intel-grid { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.2fr); } }
+.lp-person { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 22px; font-size: 14px; color: var(--ink-2); }
+.lp-person b { margin-top: 12px; font-size: 20px; letter-spacing: -0.02em; color: var(--ink); }
+.lp-av.lg { width: 56px; height: 56px; font-size: 16px; background: var(--ink); color: var(--lime); border: 0; }
+.lp-persona { margin-top: 14px; padding: 7px 10px; border-radius: 8px; background: var(--lime); color: var(--lime-ink); font: 600 9.5px/1.2 var(--f-mono); letter-spacing: 0.06em; text-transform: uppercase; }
+.lp-signals li { display: grid; gap: 4px; padding: 14px 18px; border-bottom: 1px solid var(--line-2); }
+.lp-signals li:last-child { border-bottom: 0; }
+.lp-signals span { font: 500 9.5px/1 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lp-signals b { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.lp-writes { display: flex; flex-direction: column; }
+.lp-draft { padding: 22px; font-size: clamp(17px, 1.5vw, 20px); line-height: 1.5; letter-spacing: -0.01em; color: var(--on-night); }
+.lp-hl { color: var(--lime); box-shadow: inset 0 -1px 0 rgb(214 255 61 / 0.5); }
+.lp-draft-note { margin-top: auto; padding: 14px 22px 20px; border-top: 1px dashed var(--nline); font-size: 12.5px; line-height: 1.5; color: var(--on-night-3); }
+/* Marks a capability that is not built yet, so the page never claims what the product can't do. */
+.lp-dev { display: inline-block; margin-left: 8px; padding: 3px 6px; border-radius: 5px; vertical-align: 2px; font: 600 8.5px/1.2 var(--f-mono); font-style: normal; letter-spacing: 0.08em; text-transform: uppercase; background: rgb(255 181 71 / 0.16); color: #a86a00; white-space: nowrap; }
+.lp-night .lp-dev, .lp-dark .lp-dev { color: var(--amber); }
 
 /* ---------- Account safety ---------- */
 .lp-guard { display: grid; gap: 14px; margin-top: clamp(48px, 6vw, 80px); }
