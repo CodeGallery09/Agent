@@ -18,9 +18,9 @@ touch for which kind of change.
 
 ## Project
 
-Flightpath: a marketing site and prototype workspace for a GTM workflow-orchestration SaaS aimed at SMB sales teams. Routes: the landing page (`/`: Hero → Journey → WhyFlightpath → WorkflowLibrary → FounderBooker), a demo-request page (`/book-demo`), prototype auth pages (`/login`, `/signup`), and the signed-in app under `/dashboard`, including the strategy workflow builder. The workspace has **six destinations** — Home, Inbox, Audiences, Strategies, Analytics, Setup — and the rail and the phone sheet render the same six. Stack: Next.js 15 App Router, React 19, TypeScript 5, Tailwind CSS v4 (via `@tailwindcss/postcss`, no `tailwind.config`), ESLint 9 flat config. The only runtime dependency beyond Next and React is `lucide-react`.
+Flightpath: a marketing site and prototype workspace for a GTM workflow-orchestration SaaS aimed at SMB sales teams. Routes: the landing page (`/`, see **The landing page** below), the previous landing page at `/classic` (Hero → Journey → WhyFlightpath → WorkflowLibrary → FounderBooker), a demo-request page (`/book-demo`), prototype auth pages (`/login`, `/signup`), and the signed-in app under `/dashboard`, including the strategy workflow builder. The workspace has **six destinations** — Home, Inbox, Audiences, Strategies, Analytics, Setup — and the rail and the phone sheet render the same six. Stack: Next.js 15 App Router, React 19, TypeScript 5, Tailwind CSS v4 (via `@tailwindcss/postcss`, no `tailwind.config`), ESLint 9 flat config. Beyond Next and React the marketing runtime uses `lucide-react`, and the landing page alone adds `gsap` (ScrollTrigger + SplitText), `lenis` and three `@fontsource-variable/*` fonts.
 
-The marketing pages (`/`, `/book-demo`, `/login`, `/signup`) use the Tailwind theme in `app/globals.css`, an iOS "liquid glass" skin over a colour wallpaper. The signed-in workspace under `/dashboard` uses `app/workspace.css` and `components/ws/`, a flat operations UI: white cards on a warm paper ground, hairline borders, one near-black accent, no shadows or glass. The two are deliberately separate: a redesign that put the landing page on the workspace stylesheet was rolled back, so `workspace.css` is loaded by the dashboard layout only, and its tokens are scoped to `.ws-root` rather than `:root` because `globals.css` is loaded app-wide.
+The landing page (`/`) has its own stylesheet, `app/landing.css`, scoped to `.lp`. The other marketing pages (`/classic`, `/book-demo`, `/login`, `/signup`) use the Tailwind theme in `app/globals.css`, an iOS "liquid glass" skin over a colour wallpaper. The signed-in workspace under `/dashboard` uses `app/workspace.css` and `components/ws/`, a flat operations UI: white cards on a warm paper ground, hairline borders, one near-black accent, no shadows or glass. The two are deliberately separate: a redesign that put the landing page on the workspace stylesheet was rolled back, so `workspace.css` is loaded by the dashboard layout only, and its tokens are scoped to `.ws-root` rather than `:root` because `globals.css` is loaded app-wide.
 
 `gtm_mock.html` in the root is a standalone design reference/mock. It is not part of the app.
 
@@ -44,7 +44,15 @@ node --test --test-name-pattern="validates email" tests/demoRequest.test.mjs   #
 
 ## Architecture
 
-**Liquid glass on the marketing pages (`app/globals.css` + `components/SiteGlass.tsx`)**
+**The landing page (`/`: `app/page.tsx`, `app/landing.css`, `components/landing/`)**
+- Order: Nav → Hero (WebGL shader, product board, works-with strip) → Problem → Engine (pinned Build / Run / Learn story) → Signals → Guardrails (sending standard + warm-up) → How it works (lime band, horizontal track on desktop) → Workspace (six destinations + channels, Live / To-do / Planned) → Fit → Principles → FAQ → Final CTA (`#founders`: Calendly + a link to the preferred-time request on `/classic#founders`) → Footer wordmark.
+- **Its own design system, isolated from the glass skin.** Tokens and rules live under `.lp` (never `:root`), the root paints an opaque `--paper` over the `body::before` wallpaper, and class names avoid the glass-skin selector list. Element resets go through `:where(.lp)` so they never out-rank a component class. Fonts are self-hosted from npm: Schibsted Grotesk (sans), Fraunces italic (the second voice in each headline), Martian Mono (labels). One accent, lime `--lime`, on paper and night grounds.
+- **Sections are server components; all motion is in `Motion.tsx`.** It attaches Lenis smooth scroll and GSAP + ScrollTrigger + SplitText through `data-*` hooks (`data-split`, `data-reveal`, `data-stagger`, `data-intro`, `data-story`, `data-signals`, `data-std`, `data-how`, `data-word` …) and reverts everything on unmount, so other routes never inherit a scroll hijack. Hidden start states are gated on `.js` in `landing.css`; under `prefers-reduced-motion` there is no Lenis, pinning, scrubbing or looping. Pins and the horizontal track exist only at ≥1024px (`gsap.matchMedia`).
+- `Shader.tsx` is raw WebGL1 (no three.js): a contour map with a lime flight path, rendered at reduced resolution, adaptive when frames run slow, paused off-screen, one still frame under reduced motion, CSS fallback without WebGL.
+- **Content rules apply here too.** No logo wall, testimonials or invented stats: the hero's three figures are product settings (2 live channels, 14-day warm-up, 30 s reply sync); every product screen carries a "Demo data" / "Sample" tag; integrations beyond LinkedIn and email say Planned. Copy describes only what the product does today — check CLAUDE.md before adding a claim.
+- Pip is hidden on `/` (`components/pip/Pip.tsx`); `NAV_LINKS` in `lib/site.ts` point the glass Navbar on the other pages at the new anchors.
+
+**Liquid glass on the classic marketing pages (`app/globals.css` + `components/SiteGlass.tsx`)** — `/classic`, `/book-demo`, `/login`, `/signup`; not `/`.
 - The material is one unlayered **glass skin** block at the end of `globals.css`. Every pane, tile, chip, field and button in its selector list is a translucent fill (`--g-tint`) over a blurred, saturated and refracted backdrop (`--g-blur`, `--g-sat`), with a bright inner rim (`--g-rim`) and a soft shadow. Re-tune the whole page from those tokens on `:root`; **add a new surface to that selector list and to the lens/specular lists in `SiteGlass.tsx` together**, or it renders flat.
 - `components/SiteGlass.tsx` mounts the runtime (`mountLens` / `mountSpecular` from `components/glass.ts`) and is rendered by `Navbar`, so every page with the site chrome gets it and the dashboard does not. The navbar passes a stronger lens than the panes.
 - `--hl` (registered with `@property`, **inheriting**) fades the pointer-tracked highlight in on hover. It must inherit: pseudo-elements and inner pills read the value the parent animates.
@@ -108,8 +116,8 @@ node --test --test-name-pattern="validates email" tests/demoRequest.test.mjs   #
 - Grid columns that hold wide content need `minmax(0,1fr)` (e.g. `grid-cols-1`) to avoid mobile horizontal overflow.
 
 **Navigation**
-- `lib/site.ts` holds `DEMO_HREF` (`/book-demo`), `NAV_LINKS` and the auth route constants. Nav hrefs are root-relative hashes (`/#journey`, `/#why`, `/#how-it-works`) so they work from any route. Use `next/link` for them.
-- Section ids on the landing page are what those links target. `#top` exists on both pages because the footer's "Back to top" links to it. The landing page's last section has anchor `id="founders"` but `data-pip-section="demo"` (Pip's table key), so the two differ on purpose.
+- `lib/site.ts` holds `DEMO_HREF` (`/book-demo`), `NAV_LINKS` and the auth route constants. Nav hrefs are root-relative hashes into the new landing page (`/#engine`, `/#how-it-works`, `/#faq`, `/#founders`) so they work from any route. Use `next/link` for them. The landing page's own nav reads `components/landing/links.ts`.
+- Section ids on the landing page are what those links target (`/classic` keeps its old ids: `#journey`, `#why`, …). `#top` exists on both pages because the footer's "Back to top" links to it. The landing page's last section has anchor `id="founders"` but `data-pip-section="demo"` (Pip's table key), so the two differ on purpose.
 
 **Demo-request flow (`/book-demo`)**
 - `lib/demoRequest.ts` is the single shared contract: option lists, the `DemoRequest` type, `validateDemoRequest()` and the `DemoSubmitResponse` union. It is deliberately import-free so it runs in the browser, in the route handler, and under `node --test`.
@@ -262,7 +270,7 @@ node --test --test-name-pattern="validates email" tests/demoRequest.test.mjs   #
 
 **Wallpaper is load-bearing on the marketing pages.** Glass only reads as glass when there is colour behind it to bend (`body::before`); flatten it and every panel looks like a plain white card, so check `--g-tint` and the blur before touching it. The dashboard has no wallpaper and no glass on purpose.
 
-Pip is a marketing guide and is hidden on `/dashboard` (see `components/pip/Pip.tsx`).
+Pip is a marketing guide and is hidden on `/dashboard` and on the new landing page `/` (see `components/pip/Pip.tsx`).
 
 ## Content rules
 

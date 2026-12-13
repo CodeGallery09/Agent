@@ -4,7 +4,7 @@ Orientation file for agents. Read this first; it replaces grepping the tree.
 **Keep it current:** any change that adds a file, a route, a table or an architectural
 rule must update this file in the same commit. See "Maintaining this file" at the end.
 
-Last updated: 2026-10-25 · ~31k lines of source across 165 files.
+Last updated: 2026-12-13 · ~34k lines of source across 174 files.
 
 ---
 
@@ -14,12 +14,14 @@ Last updated: 2026-10-25 · ~31k lines of source across 165 files.
 
 | Surface | Routes | Stylesheet | Data |
 |---|---|---|---|
-| Marketing site | `/`, `/book-demo`, `/login`, `/signup` | `app/globals.css` | none (static) + demo-request webhook |
+| Landing page | `/` | `app/landing.css` (scoped to `.lp`) | none (static) |
+| Marketing site | `/classic` (previous landing), `/book-demo`, `/login`, `/signup` | `app/globals.css` | none (static) + demo-request webhook |
 | Signed-in workspace | `/dashboard/**` | `app/workspace.css` | `lib/data/` (repository) + `lib/ws/` + `lib/app/` (presentation) |
 
 Stack: Next.js 15 App Router · React 19 · TS 5 (keep on 5.x) · Tailwind v4 (no config file,
 theme lives in CSS) · ESLint 9 flat · Drizzle + Postgres · runtime deps are only
-`lucide-react`, `drizzle-orm`, `pg`.
+`lucide-react`, `drizzle-orm`, `pg`, plus — landing page only — `gsap` (ScrollTrigger + SplitText),
+`lenis` and three `@fontsource-variable/*` fonts.
 
 ```bash
 npm run dev            # localhost:3000 (check printed port — silently moves to 3001)
@@ -721,14 +723,35 @@ and is import-free at runtime, so `tests/adapt.test.mjs` pins every channel and 
 **Nothing in here is workspace data.** (`workflow.ts` still carries the five demo workflows and
 `LISTS` — used only by `MemoryRepository` for demo mode and by the tests that pin their figures.)
 
-### Marketing — `components/` + `app/`
+### Landing page — `app/page.tsx` + `app/landing.css` + `components/landing/`
+The `/` route. Structure modelled on a studied reference (nav → hero + product board → works-with
+strip → three problem cards → dark engine story → signals → sending standard → lime how-it-works
+band → workspace hub → fit → principles → FAQ → founder-call CTA → footer wordmark), all in
+Flightpath's own copy. Its own design system: warm paper / night / one lime accent; Schibsted
+Grotesk (sans), Fraunces italic (the "turn" in each headline), Martian Mono (labels).
+
+| File | What |
+|---|---|
+| `app/page.tsx` (52L) | imports the fonts + `landing.css`, renders the sections inside `<div class="lp">` |
+| `app/landing.css` (575L) | every token and rule, scoped to `.lp`; Lenis's `html.lenis` rules; `.js`-gated reveal states; reduced-motion block |
+| `components/landing/Sections.tsx` (974L) | all sections, **server components**; motion attaches via `data-*` hooks |
+| `components/landing/Screens.tsx` (260L) | product screens in HTML/SVG: hero board, builder canvas (640×460, scaled by `--s`), inbox, analytics — each tagged demo data |
+| `components/landing/Motion.tsx` (401L) | the only animation code: Lenis + GSAP/ScrollTrigger/SplitText, pinned Build/Run/Learn story, horizontal how-it-works track (desktop), scrubbed reveals; full teardown on unmount |
+| `components/landing/Shader.tsx` (204L) | raw WebGL1 contour-map + flight-path shader (hero and final CTA); adaptive resolution, pauses off-screen |
+| `components/landing/Nav.tsx` (95L) · `links.ts` · `Mark.tsx` | own nav (not the glass `Navbar`), anchor list shared with the footer, lime logo mark |
+
+### Marketing (classic) — `components/` + `app/`
+The previous landing page now renders at **`/classic`** (`app/classic/page.tsx`); `/book-demo`,
+`/login` and `/signup` still use this system. `lib/site.ts` `NAV_LINKS` point at the new `/`
+anchors (`#engine`, `#how-it-works`, `#faq`, `#founders`).
 `Hero.tsx` (321L, pinned scroll-driven card merge) · `Journey.tsx` (383L) ·
 `WorkflowLibrary.tsx` (440L) · `UntangleFlow.tsx` (212L, rAF-driven untangle) ·
 `WhyFlightpath.tsx` · `FounderBooker.tsx` (468L, preferred-time request, **not** availability) ·
 `demo/DemoForm.tsx` (304L) · `Navbar.tsx` `Footer.tsx` `Reveal.tsx` `SiteGlass.tsx`.
 `lib/demoRequest.ts` (186L) is the shared validation contract — import-free, tested.
 `components/pip/` (677L) is the site mascot: one rAF engine, perches keyed by
-`data-pip-section`, hidden on `/dashboard`.
+`data-pip-section`, hidden on `/dashboard` **and on `/`** (the new landing has its own motion); its
+engine starts/stops with that, so a visit that begins on `/` still gets Pip on `/book-demo`.
 
 ### Tests — `tests/` (Node's built-in runner, not Jest/Vitest)
 `dataQuery.test.mjs` · `graphEdit.test.mjs` · `demoRequest.test.mjs` · `workflow.test.mjs` · `validate.test.mjs` ·
@@ -755,6 +778,7 @@ namespaces, no parameter properties).
 | Swap the database | implement `Repository`, return it from `getRepository()`. Nothing else. |
 | Change the schema | edit `lib/db/schema.ts` → `npm run db:generate` → review the SQL → `npm run db:migrate`. Never hand-write a migration or `db:push`. |
 | Make another screen live | copy the Audiences pattern: `api.*` in a `useEffect`, map through `lib/app/adapt.ts`, server-side filters, optimistic writes with rollback |
+| Change the landing page (`/`) | copy/sections in `components/landing/Sections.tsx`, product screens in `Screens.tsx`, every animation in `Motion.tsx` (hook it by a `data-*` attribute — sections stay server components), tokens at the top of `app/landing.css`. A new nav anchor goes in `components/landing/links.ts` |
 | Re-theme marketing | `:root` in `app/globals.css` + `@theme inline`. Grep `rgb(` and `pipSvg.ts` for hardcoded brand colours. |
 | Re-theme workspace | the `.ws-root` token block at the top of `app/workspace.css`, and its `@theme inline` mapping right below it. Tokens are **never** on `:root` (that would repaint the marketing pages, which share the document) and components never carry hex — see §5. |
 | Add a glass surface (marketing only) | selector list in `globals.css`'s glass-skin block **AND** `SiteGlass.tsx`'s lens/specular lists. Miss one → renders flat. The workspace has no glass surfaces any more — see §5. |
@@ -788,6 +812,24 @@ namespaces, no parameter properties).
 ---
 
 ## 5. Hard constraints (each one cost real debugging)
+
+**Landing page (`/`)**
+- `globals.css` is loaded app-wide, so `landing.css` scopes everything to `.lp`, paints an opaque
+  ground over the `body::before` wallpaper, and avoids glass-skin class names (`.card`, `.btn`,
+  `.field`, `.glass`, `.chip`…). Next keeps a visited route's CSS across client navigation, so an
+  unscoped landing rule would leak into `/book-demo`.
+- Element resets inside `.lp` must use `:where(.lp) a` — `.lp a` (0,1,1) beat `.lp-cta`'s colour
+  and made every button label invisible.
+- GSAP `from()` on a **CSS custom property** (`--h`) tweened to its own start value: use
+  `fromTo()` with the target in a `data-*` attribute.
+- Lenis is created and destroyed by `Motion.tsx`; `html { scroll-behavior: smooth }` in globals
+  fights it, so `landing.css` sets `.lenis.lenis-smooth { scroll-behavior: auto !important }`.
+  Anchor links go through Lenis's `anchors` option (offset −84 for the fixed nav).
+- Pinned sections (`[data-story]`, the how-it-works track) only pin at ≥1024px via
+  `gsap.matchMedia`; below that they stack (`.lp-stack` uses `display: contents` + `order` so text
+  and screen interleave). Without JS the stacked layout is what renders.
+- Headless Chromium renders WebGL in software; `Shader.tsx` lowers its resolution when frames run
+  slow. Keep the shader cheap (5-octave fbm, one pass).
 
 **Build/dev**
 - **Never `npm run build` while `next dev` runs.** Both write `.next/`; it corrupts the cache

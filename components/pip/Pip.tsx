@@ -8,21 +8,26 @@ import { PIP_SVG } from "./pipSvg";
 import { startPip, type PipHandle } from "./engine";
 
 /** Pip lives in the root layout so he follows visitors across pages — but he is a guide for the
- *  marketing site, so he stays out of the signed-in workspace. */
+ *  classic marketing pages, so he stays out of the signed-in workspace and off the new landing
+ *  page (`/`), which has its own motion system. The engine starts and stops with `hidden`, so a
+ *  visit that begins on `/` still gets Pip after navigating to `/book-demo`. */
+const pipHidden = (path: string | null) => path === "/" || !!path?.startsWith("/dashboard");
+
 export function Pip() {
   const rootRef = useRef<HTMLDivElement>(null);
   const handle = useRef<PipHandle | null>(null);
   const pathname = usePathname();
   const firstPath = useRef(pathname);
+  const hidden = pipHidden(pathname);
 
   useEffect(() => {
-    if (!rootRef.current) return;
+    if (hidden || !rootRef.current) return;
     handle.current = startPip(rootRef.current);
     return () => {
       handle.current?.dispose();
       handle.current = null;
     };
-  }, []);
+  }, [hidden]);
 
   useEffect(() => {
     if (pathname === firstPath.current) return;
@@ -30,7 +35,7 @@ export function Pip() {
     handle.current?.routeChanged();
   }, [pathname]);
 
-  if (pathname?.startsWith("/dashboard")) return null;
+  if (hidden) return null;
 
   return (
     <div ref={rootRef}>
