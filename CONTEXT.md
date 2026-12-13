@@ -740,7 +740,7 @@ Grotesk (sans), Fraunces italic (the "turn" in each headline), Martian Mono (lab
 | `app/page.tsx` (52L) | imports the fonts + `landing.css`, renders the sections inside `<div class="lp">` |
 | `app/landing.css` (480L) | every token and rule, scoped to `.lp`; Lenis's `html.lenis` rules; `.js`-gated reveal states; reduced-motion block |
 | `components/landing/Sections.tsx` (~710L) | all sections (incl. `Intelligence`), **server components**; motion attaches via `data-*` hooks |
-| `components/landing/Screens.tsx` (260L) | product screens in HTML/SVG: hero board, builder canvas (640×460, scaled by `--s`), inbox, analytics — each tagged demo data |
+| `components/landing/Screens.tsx` (~290L) | product screens in HTML/SVG: hero board, **strategy engine** (four inputs → agent → a plan written for one person, with a "because" per step; 640×460, scaled by `--s`; tagged In development), inbox, analytics — each tagged demo data |
 | `components/landing/Motion.tsx` (357L) | the only animation code: Lenis + GSAP/ScrollTrigger/SplitText, pinned Build/Run/Learn story (desktop), scrubbed reveals; full teardown on unmount |
 | `components/landing/Shader.tsx` (204L) | raw WebGL1 contour-map + flight-path shader (hero and final CTA); adaptive resolution, pauses off-screen |
 | `components/landing/Nav.tsx` (95L) · `links.ts` · `Mark.tsx` | own nav (not the glass `Navbar`), anchor list shared with the footer, lime logo mark |
@@ -830,6 +830,7 @@ namespaces, no parameter properties).
 - Lenis is created and destroyed by `Motion.tsx`; `html { scroll-behavior: smooth }` in globals
   fights it, so `landing.css` sets `.lenis.lenis-smooth { scroll-behavior: auto !important }`.
   Anchor links go through Lenis's `anchors` option (offset −84 for the fixed nav).
+- The Plan / Execute / Learn switcher follows the pinned timeline's own labels (`tl.labels.run` / `.learn`), not fixed thirds — the Plan beat's animation is longer than the others, so thirds switched the label before the screen changed.
 - The pinned section (`[data-story]`) only pins at ≥1024px via
   `gsap.matchMedia`; below that they stack (`.lp-stack` uses `display: contents` + `order` so text
   and screen interleave). Without JS the stacked layout is what renders.

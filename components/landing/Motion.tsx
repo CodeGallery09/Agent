@@ -250,7 +250,9 @@ export function Motion() {
             scrub: 0.7,
             invalidateOnRefresh: true,
             onUpdate: (self) => {
-              const i = Math.min(2, Math.floor(self.progress * 3 + 0.02));
+              // Follow the timeline's own labels, so the switcher changes when the screen does.
+              const t = self.progress * tl.duration();
+              const i = t >= tl.labels.learn + 0.3 ? 2 : t >= tl.labels.run + 0.3 ? 1 : 0;
               setActive(i);
               if (progress) progress.style.transform = `scaleX(${self.progress})`;
             },
@@ -276,7 +278,8 @@ export function Motion() {
         const onSeg = (e: Event) => {
           const i = Number((e.currentTarget as HTMLElement).dataset.segBtn);
           const st = tl.scrollTrigger!;
-          const at = [0.2, 0.55, 0.9][i];
+          const d = tl.duration();
+          const at = [tl.labels.run - 0.7, tl.labels.learn - 0.6, d - 0.4][i] / d;
           lenis.scrollTo(st.start + (st.end - st.start) * at, { duration: 1.4 });
         };
         segBtns.forEach((b) => b.addEventListener("click", onSeg));

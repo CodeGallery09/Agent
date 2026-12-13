@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { ArrowRight, Check, Clock, Globe, Layers, Video, X } from "lucide-react";
 import { DEMO_HREF, FOUNDER_CALENDLY_URL, LOGIN_HREF } from "@/lib/site";
-import { AnalyticsScreen, BuilderCanvas, HeroBoard, InboxScreen, ScreenTop } from "./Screens";
+import { AnalyticsScreen, HeroBoard, InboxScreen, ScreenTop, StrategyEngine } from "./Screens";
 import { Shader } from "./Shader";
 import { LANDING_LINKS } from "./links";
 import { Mark } from "./Mark";
@@ -234,11 +234,11 @@ const BEATS: Beat[] = [
   {
     k: "Plan",
     tail: "the growth.",
-    p: "Your positioning and ideal customer become audiences, personas and a multichannel plan you can read, edit and approve.",
+    p: "The agent reads your brief, each persona, their live signals and what has worked before, then writes a strategy for that person. Not a template.",
     li: [
-      ["Audiences assembled from your ICP", true],
+      ["A strategy written per persona, with the reason for every step", true],
       ["A profile briefing for every person: role, signals, openers", false],
-      ["The plan on a canvas, branching on what each person does", false],
+      ["Every plan editable on a canvas before it runs", false],
     ],
   },
   {
@@ -311,8 +311,8 @@ export function Engine() {
             </div>
             <div className="lp-screens">
               <div className="lp-screen" style={{ order: 1 }} data-screen={0}>
-                <ScreenTop label="Growth plan · Fintech CFOs, Series A" />
-                <BuilderCanvas />
+                <ScreenTop label="Strategy engine · Fintech CFOs, Series A" dev />
+                <StrategyEngine />
               </div>
               <div className="lp-screen" style={{ order: 3 }} data-screen={1}>
                 <ScreenTop label="Inbox · 5 conversations" />

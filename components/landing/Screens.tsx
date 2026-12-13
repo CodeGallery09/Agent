@@ -5,7 +5,7 @@
  * data-* hooks; without JS each screen renders in its finished state.
  */
 
-import { ArrowUpRight, Check, Clock, Mail, Phone, Users } from "lucide-react";
+import { ArrowUpRight, Clock, Mail, Phone } from "lucide-react";
 
 type Run = { n: string; name: string; co: string; ch: "li" | "em" | "ca"; step: string; st: keyof typeof ST; seq: string };
 const ST = { q: "Queued", s: "Invite sent", a: "Accepted", r: "Replied", w: "Waiting · hours" } as const;
@@ -99,49 +99,82 @@ export function HeroBoard() {
   );
 }
 
-/* ---------- Builder canvas (Build) ---------- */
+/* ---------- Strategy engine (Plan) ----------
+   Not a template: four kinds of input feed the agent, and it writes a plan for one person,
+   with the reason for each step. The agent is in development, so the screen says so. */
 
-type Node = { id: string; x: number; y: number; c: string; ic: React.ReactNode; t: string; s: string; cond?: boolean };
-const NODES: Node[] = [
-  { id: "aud", x: 320, y: 46, c: "#5b6472", ic: <Users size={10} />, t: "Audience", s: "Fintech CFOs · 48 people" },
-  { id: "inv", x: 320, y: 140, c: "#0a66c2", ic: "in", t: "LinkedIn invite", s: "Note · 186 / 200 chars" },
-  { id: "if", x: 320, y: 236, c: "#d6ff3d", ic: "?", t: "If accepted", s: "within 5 days", cond: true },
-  { id: "msg", x: 160, y: 330, c: "#0a66c2", ic: "in", t: "LinkedIn message", s: "Wait 1 day · {first_name}" },
-  { id: "em", x: 480, y: 330, c: "#b4441f", ic: <Mail size={10} />, t: "Email", s: "From your mailbox" },
-  { id: "call", x: 160, y: 412, c: "#3d4a5c", ic: <Phone size={10} />, t: "Call task", s: "To-do for the owner" },
-  { id: "exit", x: 480, y: 412, c: "#5b6472", ic: <Check size={10} />, t: "Exit", s: "Leaves the plan" },
+type Input = { n: string; t: string; chips: string[]; dev?: boolean };
+const INPUTS: Input[] = [
+  { n: "01", t: "Your brief", chips: ["Positioning", "ICP · fintech", "Goal · Q3 pipeline"] },
+  { n: "02", t: "Persona", chips: ["CFO, scaling", "Owns the close", "Buys on risk"] },
+  { n: "03", t: "Live signals", chips: ["Hiring in finance", "4 months in seat", "Writes on audit"] },
+  { n: "04", t: "Patterns", chips: ["Short notes win", "Day-4 email works"], dev: true },
 ];
-const WIRES: { d: string; yes?: boolean }[] = [
-  { d: "M320 74 L320 112" },
-  { d: "M320 168 L320 210" },
-  { d: "M320 262 C320 296 160 280 160 302", yes: true },
-  { d: "M320 262 C320 296 480 280 480 302" },
-  { d: "M160 358 L160 384", yes: true },
-  { d: "M480 358 L480 384" },
+const COL_W = 146;
+const colX = (i: number) => 12 + i * 157;
+const colMid = (i: number) => colX(i) + COL_W / 2;
+const IN_WIRES = INPUTS.map((_, i) => `M${colMid(i)} 142 C${colMid(i)} 182, 320 168, 320 204`);
+
+type Out = { ch: "li" | "em" | "ca" | "if"; when: string; what: string; why: string };
+const OUTS: Out[] = [
+  { ch: "li", when: "Day 0", what: "LinkedIn invite", why: "Note on her hiring push" },
+  { ch: "if", when: "If accepted", what: "LinkedIn message", why: "“The close breaks first”" },
+  { ch: "em", when: "Day 4", what: "Email", why: "Audit-readiness angle" },
+  { ch: "ca", when: "Day 9", what: "Call task", why: "Only if she engaged twice" },
 ];
 
-export function BuilderCanvas() {
+export function StrategyEngine() {
   return (
     <div className="lp-canvas" data-canvas>
       <div data-canvas-in style={{ position: "absolute", left: "50%", top: 0, width: 640, height: 460, transformOrigin: "50% 0", transform: "translateX(-50%) scale(var(--s, 1))" }}>
         <svg className="wires" viewBox="0 0 640 460" aria-hidden="true">
-          {WIRES.map((w, i) => (
-            <path key={i} d={w.d} className={w.yes ? "y" : ""} pathLength={1} data-wire />
+          {IN_WIRES.map((d, i) => (
+            <path key={i} d={d} className={i === 2 ? "y" : ""} pathLength={1} data-wire />
           ))}
-          <path id="lp-route" d="M320 74 L320 112 M320 168 L320 210 M320 262 C320 296 160 280 160 302 M160 358 L160 384" fill="none" stroke="none" data-route />
+          <path d="M320 262 L320 300" className="y" pathLength={1} data-wire />
+          <path d={`${IN_WIRES[2]} M320 262 L320 300`} fill="none" stroke="none" data-route />
         </svg>
-        {NODES.map((n) => (
-          <div key={n.id} className={`lp-node${n.cond ? " is-cond" : ""}`} style={{ left: n.x, top: n.y, ["--c" as string]: n.c }} data-node>
-            <div className="band" />
-            <div className="b">
-              <div className="t">
-                <span className="ic" style={n.cond ? { color: "#182000" } : undefined}>{n.ic}</span>
-                {n.t}
-              </div>
-              <div className="s">{n.s}</div>
+        {INPUTS.map((c, i) => (
+          <div key={c.t} className="lp-eng-in" style={{ left: colX(i), width: COL_W }} data-node>
+            <div className="h">
+              <span>{c.n}</span>
+              {c.t}
+              {c.dev ? <i className="dot" title="In development" /> : null}
             </div>
+            {c.chips.map((x) => (
+              <span key={x} className="chip">{x}</span>
+            ))}
           </div>
         ))}
+        <div className="lp-eng-core" data-node>
+          <span className="glyph" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z" fill="currentColor" /></svg>
+          </span>
+          <div>
+            <b>Flightpath agent</b>
+            <span>Reasoning · 4 inputs</span>
+          </div>
+        </div>
+        <div className="lp-eng-out">
+          <div className="h">
+            <span>Strategy for Maya Reyes · CFO</span>
+            <span className="lime">Written for her, not a template</span>
+          </div>
+          <div className="row">
+            {OUTS.map((o, i) => (
+              <div key={o.what + i} className="step" data-node>
+                <div className="t">
+                  {o.ch === "if" ? <span className="lp-ch if" aria-hidden="true">?</span> : <ChannelTile ch={o.ch} />}
+                  <span>{o.what}</span>
+                </div>
+                <span className="when">{o.when}</span>
+                <span className="why">
+                  <em>because</em> {o.why}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
         <span className="lp-packet" data-packet aria-hidden="true" />
       </div>
     </div>
@@ -246,11 +279,12 @@ export function AnalyticsScreen() {
   );
 }
 
-export function ScreenTop({ label, href }: { label: string; href?: boolean }) {
+export function ScreenTop({ label, href, dev }: { label: string; href?: boolean; dev?: boolean }) {
   return (
     <div className="lp-screen-top">
       <span>{label}</span>
       <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
+        {dev ? <em className="lp-dev">In development</em> : null}
         <span className="lp-tag is-demo">Demo data</span>
         {href ? <ArrowUpRight size={13} aria-hidden="true" /> : null}
       </span>
