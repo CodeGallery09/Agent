@@ -17,6 +17,7 @@ Last updated: 2026-12-13 · ~34k lines of source across 174 files.
 | Landing page | `/` | `app/landing.css` (scoped to `.lp`) | none (static) |
 | Marketing site | `/classic` (previous landing), `/book-demo`, `/login`, `/signup` | `app/globals.css` | none (static) + demo-request webhook |
 | Signed-in workspace | `/dashboard/**` | `app/workspace.css` | `lib/data/` (repository) + `lib/ws/` + `lib/app/` (presentation) |
+| Agent console | `/agent`, `/signin` | `app/agent/console.css` (scoped to `.cx`) | `lib/agent/` → gtm-agent over HTTP (`GTM_AGENT_URL`) or the in-memory demo |
 
 Stack: Next.js 15 App Router · React 19 · TS 5 (keep on 5.x) · Tailwind v4 (no config file,
 theme lives in CSS) · ESLint 9 flat · Drizzle + Postgres · runtime deps are only
@@ -741,6 +742,25 @@ growth."). Earlier versions are in git history.
 | `components/landing/Home.tsx` | server sections: `Header` (with the product preview), `HowItWorks`, `Agents` (Live / In development), `Trust`, `FinalCta` (`#founders`), `Footer` |
 | `components/landing/Nav.tsx` · `Reveal.tsx` · `Mark.tsx` | logo + How it works / The loop / Agents + one CTA; IntersectionObserver that adds `.is-in` to `[data-reveal]`; white logo mark |
 
+### Agent console — `/agent` + `/signin` (chat-first UI for github.com/hatimanees/gtm-agent)
+| File | What |
+|---|---|
+| `lib/agent/session.ts` (50L, server-only) | **hardcoded** console account (`admin@flightpath.ai` / `Flightpath@2026`), HMAC cookie `fp_console`, `consoleUser()` |
+| `lib/agent/guard.ts` (43L) | `withConsole()` for every `/api/agent/*` handler: 401 without the cookie, backend errors → `{error:{message}}` with their status; 4 MB upload cap |
+| `lib/agent/backend.ts` (133L) | `AgentBackend` interface + `getBackend()`: `HttpBackend` proxy when `GTM_AGENT_URL` is set (Basic auth from `GTM_AGENT_PASSWORD`), else `DemoBackend` |
+| `lib/agent/demo.ts` (878L, import-free) | sample workspace "Ledgerline" (2 ICPs, 4 personas, strategy, 5 asset requests, 14 prospects with touches, metrics, chat history) + the keyword-routed scripted agent + the 3-question interview for new companies + CSV import |
+| `lib/agent/types.ts` (157L) | gtm-agent shapes (tenants, the 8 data tables, prospects, touches, cards) |
+| `lib/agent/steps.ts` (168L, import-free) | tool trace → human steps; `artifactsOf()` → chips with `view` + `section`; plain text → paragraphs/lists |
+| `lib/agent/plan.ts` (175L, import-free) | stages, needs, next step, suggestion chips, `awaitingQuestion`, prospect filters and status labels |
+| `lib/agent/client.ts` (61L) | browser client for `/api/agent/*`; a 401 sends you to `/signin` |
+| `app/api/agent/` | `session` (POST sign-in / DELETE sign-out) · `tenants` · `tenants/[tid]/chat` (`maxDuration` 300) · `tenants/[tid]/state` (data + prospects + cards + rules in one call) · `tenants/[tid]/prospects` (CSV + objective) · `tenants/[tid]/assets` · `prospects/[pid]` · `prospects/[pid]/op` |
+| `app/agent/layout.tsx` · `page.tsx` · `console.css` (545L) | session guard + fonts; renders `Console` with the backend's mode/host; the whole design system, scoped to `.cx` |
+| `app/signin/page.tsx` · `components/agent/SignIn.tsx` | dark split sign-in; redirects to `/agent` when already signed in |
+| `components/agent/Console.tsx` (710L) | shell: company sidebar, chat column, panel, modals (new company → auto-sends the research message; prospects CSV; asset upload; settings), toasts, section focus, "/" shortcut |
+| `components/agent/Chat.tsx` (359L) | message, step trace, pending row, empty state, composer with attach menu and chips |
+| `components/agent/Panel.tsx` (766L) | Plan (progress, next step, metrics, needs you, stages) · Strategy · Outreach (stats, rules, filterable list, prospect detail with ops and timeline) · Assets (requests, scored uploads) |
+| `components/agent/ui.tsx` (243L) | brand glyph, `Json` (renders free-form jsonb), `Modal`, `DropZone`, toasts, `Empty`, `ago`, `initials` |
+
 ### Marketing (classic) — `components/` + `app/`
 The previous landing page now renders at **`/classic`** (`app/classic/page.tsx`); `/book-demo`,
 `/login` and `/signup` still use this system. `lib/site.ts` `NAV_LINKS` point at the new `/`
@@ -762,7 +782,8 @@ engine starts/stops with that, so a visit that begins on `/` still gets Pip on `
 `engineSteps.test.mjs` (the pure step runner, incl. conditions that watch for a lead acting) —
 `emailFormat.test.mjs` (copy → email HTML, threading subjects, quote stripping) ·
 `dnsRecords.test.mjs` (SPF / DKIM / DMARC reading) —
-**323 tests**
+`agentSteps` `agentPlan` `agentDemo` (the console's trace reader, plan derivation, and the demo agent: every chip reaches a real intent, interview turns end on their question, `.example` data only) —
+**343 tests**
 `.mjs` files import `.ts` directly via Node type stripping (needs Node ≥ 22.18), so **any module
 under test must have no `@/` or extensionless imports and only erasable TS** (no enums, no
 namespaces, no parameter properties).
@@ -779,6 +800,7 @@ namespaces, no parameter properties).
 | Swap the database | implement `Repository`, return it from `getRepository()`. Nothing else. |
 | Change the schema | edit `lib/db/schema.ts` → `npm run db:generate` → review the SQL → `npm run db:migrate`. Never hand-write a migration or `db:push`. |
 | Make another screen live | copy the Audiences pattern: `api.*` in a `useEffect`, map through `lib/app/adapt.ts`, server-side filters, optimistic writes with rollback |
+| Change the agent console (`/agent`) | chat in `components/agent/Chat.tsx`; the panel views in `Panel.tsx`; what the trace says in `lib/agent/steps.ts`; stages / next step / chips in `lib/agent/plan.ts`; demo answers in `lib/agent/demo.ts`; the live proxy in `lib/agent/backend.ts`; tokens at the top of `app/agent/console.css`. Credentials: `lib/agent/session.ts` |
 | Change the landing page (`/`) | the story's stage titles, timings and drawing in `components/landing/Loop.tsx`; agents in `story.ts` (flip `dev` when one ships); static sections in `Home.tsx`; tokens at the top of `app/landing.css`. Keep one primary action (Book a demo) |
 | Re-theme marketing | `:root` in `app/globals.css` + `@theme inline`. Grep `rgb(` and `pipSvg.ts` for hardcoded brand colours. |
 | Re-theme workspace | the `.ws-root` token block at the top of `app/workspace.css`, and its `@theme inline` mapping right below it. Tokens are **never** on `:root` (that would repaint the marketing pages, which share the document) and components never carry hex — see §5. |
@@ -1056,6 +1078,17 @@ namespaces, no parameter properties).
   code; on Vercel it resolves. Check `node -e "require('dns').promises.resolveTxt('google.com')"`
   before debugging `lib/channels/dns.ts`.
 
+- **Agent console: a reply only counts as a question if it asks one.** `awaitingQuestion()` takes the
+  last paragraph that contains a "?" — but not a closing list item or a quoted example, because the
+  demo's help reply ends with a list of quoted questions and was silencing every chip. The demo's
+  interview turns must end on their question, or the chips offer "Build the strategy" mid-interview
+  and a click answers the question with the wrong text (both pinned in `tests/agentPlan`).
+- **Agent console: intent regexes need plurals.** `\basset\b` does not match "assets"; the demo
+  answered "What assets do you still need?" with its help menu until a test sent every chip.
+- **Agent console CSS: never style `.x span` when `.x` has icon tiles.** `.cx-stage span { display:
+  block }` also hit the icon tile (a `<span>` with `display: grid`) and threw every check mark into
+  the corner. Use `.x > span > span` for the text lines.
+
 ## 6. Content rules (from the product brief — these are commitments, not preferences)
 
 - No invented testimonials, customer logos, metrics, integrations or certification claims.
@@ -1063,6 +1096,10 @@ namespaces, no parameter properties).
 - Integrations beyond LinkedIn and email are shown as "Planned".
 - No fake booking or calendar availability. The founder-call calendar is a clearly labelled
   *preferred-time request* — a founder confirms by email, nothing is booked until then.
+- The agent console's demo mode runs a scripted agent on a fictional sample workspace; it says
+  "Demo mode" in the sidebar and under the composer, the workspace is tagged Sample, and a new
+  company is built from the user's own answers (the demo cannot research). Funnel figures are the
+  plan's math and labelled so.
 - `/signup` creates a real account, but only for an invited address, and the form shows success
   only when the server confirms. With no database it says account creation is unavailable.
   Never show success on the client's own say-so.

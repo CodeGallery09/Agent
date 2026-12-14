@@ -11,7 +11,8 @@ import { startPip, type PipHandle } from "./engine";
  *  classic marketing pages, so he stays out of the signed-in workspace and off the new landing
  *  page (`/`), which has its own motion system. The engine starts and stops with `hidden`, so a
  *  visit that begins on `/` still gets Pip after navigating to `/book-demo`. */
-const pipHidden = (path: string | null) => path === "/" || !!path?.startsWith("/dashboard");
+const pipHidden = (path: string | null) =>
+  path === "/" || !!path?.startsWith("/dashboard") || !!path?.startsWith("/agent") || path === "/signin";
 
 export function Pip() {
   const rootRef = useRef<HTMLDivElement>(null);

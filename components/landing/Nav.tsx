@@ -35,6 +35,9 @@ export function Nav() {
             </a>
           ))}
         </nav>
+        <Link href="/signin" className="lp-nav-signin">
+          Sign in
+        </Link>
         <Link href={DEMO_HREF} className="lp-nav-cta">
           Book a demo
         </Link>

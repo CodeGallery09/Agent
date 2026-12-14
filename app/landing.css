@@ -90,7 +90,10 @@
 .lp-nav-links a:hover { color: var(--ink); }
 .lp-nav-cta { margin-left: auto; height: 40px; padding: 0 18px; border-radius: 999px; display: inline-flex; align-items: center; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 600; transition: box-shadow 0.3s; }
 .lp-nav-cta:hover { box-shadow: 0 0 30px -6px rgb(255 255 255 / 0.6); }
-@media (min-width: 860px) { .lp-nav-links { display: flex; } .lp-nav-cta { margin-left: 8px; } }
+.lp-nav-signin { margin-left: auto; padding: 8px 12px; border-radius: 8px; font-size: 14px; color: var(--muted); transition: color 0.2s; }
+.lp-nav-signin:hover { color: var(--ink); }
+.lp-nav-signin + .lp-nav-cta { margin-left: 4px; }
+@media (min-width: 860px) { .lp-nav-links { display: flex; } .lp-nav-cta { margin-left: 8px; } .lp-nav-signin { margin-left: 4px; } }
 
 /* ---------- Hero ---------- */
 .lp-hero { padding: 160px 0 110px; position: relative; overflow: clip; }
