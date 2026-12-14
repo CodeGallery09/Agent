@@ -1,6 +1,22 @@
 "use client";
 
-import type { Asset, Card, ChatMessage, ChatReply, ImportResult, Prospect, ProspectDetail, ProspectOp, Tenant, TenantData } from "./types";
+import type {
+  Asset,
+  Audience,
+  AudienceDetail,
+  AudienceMapping,
+  AudiencePreview,
+  Card,
+  ChatMessage,
+  ChatReply,
+  LaunchInput,
+  LaunchResult,
+  Prospect,
+  ProspectDetail,
+  ProspectOp,
+  Tenant,
+  TenantData,
+} from "./types";
 
 /** The console's browser client. Every call goes to `/api/agent/*`, which checks the session. */
 
@@ -34,7 +50,15 @@ async function req<T>(path: string, init?: RequestInit & { json?: unknown }): Pr
   return body as T;
 }
 
-export type TenantState = { data: TenantData; prospects: Prospect[]; cards: Card[]; instructions: string | null };
+export type TenantState = { data: TenantData; prospects: Prospect[]; cards: Card[]; instructions: string | null; audiences: Audience[] };
+
+function sheetForm(file: File, mapping: AudienceMapping | null, name?: string) {
+  const fd = new FormData();
+  fd.append("file", file);
+  if (mapping) fd.append("mapping", JSON.stringify(mapping));
+  if (name !== undefined) fd.append("name", name);
+  return fd;
+}
 
 export const agentApi = {
   signIn: (email: string, password: string) => req<{ ok: true }>("/session", { method: "POST", json: { email, password } }),
@@ -46,12 +70,13 @@ export const agentApi = {
   state: (tid: string) => req<TenantState>(`/tenants/${tid}/state`),
   prospect: (pid: string) => req<ProspectDetail>(`/prospects/${pid}`),
   op: (pid: string, op: ProspectOp) => req<{ ok: true }>(`/prospects/${pid}/op`, { method: "POST", json: { op } }),
-  importProspects: (tid: string, file: File, objective: string) => {
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("objective", objective);
-    return req<ImportResult>(`/tenants/${tid}/prospects`, { method: "POST", body: fd });
-  },
+  audiences: (tid: string) => req<Audience[]>(`/tenants/${tid}/audiences`),
+  audience: (tid: string, aid: string) => req<AudienceDetail>(`/tenants/${tid}/audiences/${aid}`),
+  previewAudience: (tid: string, file: File, mapping: AudienceMapping | null) => req<AudiencePreview>(`/tenants/${tid}/audiences/preview`, { method: "POST", body: sheetForm(file, mapping) }),
+  createAudience: (tid: string, file: File, mapping: AudienceMapping, name: string) => req<Audience>(`/tenants/${tid}/audiences`, { method: "POST", body: sheetForm(file, mapping, name) }),
+  renameAudience: (tid: string, aid: string, name: string) => req<Audience>(`/tenants/${tid}/audiences/${aid}`, { method: "PATCH", json: { name } }),
+  deleteAudience: (tid: string, aid: string) => req<{ ok: true }>(`/tenants/${tid}/audiences/${aid}`, { method: "DELETE" }),
+  launch: (tid: string, input: LaunchInput, dryRun = false) => req<LaunchResult>(`/tenants/${tid}/launch`, { method: "POST", json: { ...input, dry_run: dryRun } }),
   uploadAsset: (tid: string, file: File, requestId: string | null) => {
     const fd = new FormData();
     fd.append("file", file);

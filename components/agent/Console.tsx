@@ -9,12 +9,19 @@ import { awaitingQuestion, neededAssets, suggestions, type Action } from "@/lib/
 import type { Tenant } from "@/lib/agent/types";
 import { Composer, Hello, Message, Pending, type UIMsg } from "./Chat";
 import { AssetsView, OutreachView, PlanView, StrategyView, TAB_META } from "./Panel";
+import { AudienceUploadModal, AudiencesView, LaunchModal } from "./Audiences";
 import { Brand, DropZone, EASE, Modal, Toasts, initials, useToasts } from "./ui";
 
 type Props = { email: string; mode: "live" | "demo"; host: string | null };
-type ModalState = null | { kind: "company" } | { kind: "import" } | { kind: "asset"; requestId: string | null } | { kind: "settings" };
+type ModalState =
+  | null
+  | { kind: "company" }
+  | { kind: "audience" }
+  | { kind: "launch"; audienceIds: string[]; strategyId: string | null }
+  | { kind: "asset"; requestId: string | null }
+  | { kind: "settings" };
 
-const TABS: View[] = ["plan", "strategy", "outreach", "assets"];
+const TABS: View[] = ["plan", "strategy", "audiences", "outreach", "assets"];
 const LAST = "fp_agent_company";
 const mid = () => Math.random().toString(36).slice(2, 10);
 const site = (w: string | null) => (w ? w.replace(/^https?:\/\//, "").replace(/\/$/, "") : null);
@@ -48,6 +55,7 @@ export function Console({ email, mode, host }: Props) {
   const [draft, setDraft] = useState("");
   const [modal, setModal] = useState<ModalState>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [audId, setAudId] = useState<string | null>(null);
   const [fresh, setFresh] = useState<Set<View>>(new Set());
   const [pulse, setPulse] = useState(0);
   const [focusSec, setFocusSec] = useState<{ sec: string; n: number } | null>(null);
@@ -104,6 +112,7 @@ export function Console({ email, mode, host }: Props) {
     setMsgs(null);
     setSt(null);
     setOpenId(null);
+    setAudId(null);
     setFresh(new Set());
     agentApi
       .history(tid)
@@ -210,9 +219,11 @@ export function Console({ email, mode, host }: Props) {
   const act = (a: Action) => {
     if (a.kind === "send") return send(a.text);
     if (a.kind === "focus") return focusInput();
-    if (a.kind === "import") return setModal({ kind: "import" });
+    if (a.kind === "audience") return setModal({ kind: "audience" });
+    if (a.kind === "launch") return setModal({ kind: "launch", audienceIds: a.audienceId ? [a.audienceId] : [], strategyId: a.strategyId ?? null });
     if (a.kind === "asset") return setModal({ kind: "asset", requestId: a.requestId });
     openView("outreach");
+    setAudId(null);
     setOpenId(a.id);
   };
 
@@ -249,7 +260,7 @@ export function Console({ email, mode, host }: Props) {
   /* ---------------------------------------------------------------- derived */
 
   const lastReply = useMemo(() => [...(msgs ?? [])].reverse().find((m) => m.role === "assistant" && !m.error)?.content ?? null, [msgs]);
-  const sugs = useMemo(() => suggestions(st?.data ?? null, st?.prospects ?? [], lastReply), [st, lastReply]);
+  const sugs = useMemo(() => suggestions(st?.data ?? null, st?.prospects ?? [], st?.audiences ?? [], lastReply), [st, lastReply]);
   const awaiting = pending ? null : awaitingQuestion(lastReply);
   const flagged = st?.prospects.filter((p) => p.flag_level === "action").length ?? 0;
   const owed = st ? neededAssets(st.data).filter((a) => a.priority === 1).length : 0;
@@ -269,6 +280,8 @@ export function Console({ email, mode, host }: Props) {
       <PlanView st={st} tenant={tenant} onAct={act} onAsk={ask} onView={openView} awaiting={awaiting} busy={!!pending} />
     ) : tab === "strategy" ? (
       <StrategyView st={st} tenant={tenant} onAct={act} onAsk={ask} onView={openView} />
+    ) : tab === "audiences" ? (
+      <AudiencesView st={st} live={live} onAct={act} openId={audId} setOpenId={setAudId} tid={tenant.id} toast={push} onChanged={() => void refresh()} />
     ) : tab === "outreach" ? (
       <OutreachView st={st} tenant={tenant} onAct={act} onAsk={ask} onView={openView} live={live} openId={openId} setOpenId={setOpenId} toast={push} onChanged={() => void refresh()} />
     ) : (
@@ -403,7 +416,7 @@ export function Console({ email, mode, host }: Props) {
               busy={!!pending}
               suggestions={msgs && msgs.length ? sugs : []}
               onAct={act}
-              onAttach={(k) => setModal(k === "import" ? { kind: "import" } : { kind: "asset", requestId: null })}
+              onAttach={(k) => setModal(k === "audience" ? { kind: "audience" } : { kind: "asset", requestId: null })}
               note={live ? "Your agent can make mistakes. It shows every step it takes, so check what matters." : "Demo mode: a scripted agent on sample data. Nothing is sent to anyone."}
             />
           ) : null}
@@ -454,15 +467,33 @@ export function Console({ email, mode, host }: Props) {
             setTid(t.id);
           }}
         />
-        <ImportModal
-          open={modal?.kind === "import"}
+        <AudienceUploadModal
+          open={modal?.kind === "audience"}
           tid={tid}
           onClose={() => setModal(null)}
-          onDone={async (text) => {
+          onSaved={async (a) => {
             setModal(null);
-            push(text);
+            push(`Saved “${a.name}” · ${a.size.toLocaleString()} ${a.size === 1 ? "person" : "people"}. Nobody has been contacted.`);
             await refresh();
-            openView("outreach");
+            setAudId(null);
+            openView("audiences", `aud-${a.id}`);
+          }}
+        />
+        <LaunchModal
+          open={modal?.kind === "launch"}
+          tid={tid}
+          st={st}
+          audienceIds={modal?.kind === "launch" ? modal.audienceIds : []}
+          strategyId={modal?.kind === "launch" ? modal.strategyId : null}
+          onClose={() => setModal(null)}
+          onAct={act}
+          onDone={async (r, names) => {
+            setModal(null);
+            push(`Launched “${r.strategy_name}” on ${names.join(", ")} · ${r.enrolled.toLocaleString()} ${r.enrolled === 1 ? "person" : "people"} entering outreach`);
+            await refresh();
+            setAudId(null);
+            setOpenId(null);
+            openView("outreach", "prospects");
           }}
         />
         <AssetModal
@@ -579,70 +610,6 @@ function CompanyModal({ open, canClose, onClose, onCreated }: { open: boolean; c
           ) : null}
           <button className="cx-btn primary" disabled={busy}>
             {busy ? <LoaderCircle className="cx-spin" /> : <Sparkles />} Create and research
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-const OBJECTIVES = ["Book a 20-minute intro call", "Get a reply from the decision maker", "Invite them to our webinar"];
-
-function ImportModal({ open, tid, onClose, onDone }: { open: boolean; tid: string | null; onClose: () => void; onDone: (text: string) => void }) {
-  const [file, setFile] = useState<File | null>(null);
-  const [goal, setGoal] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    setFile(null);
-    setGoal("");
-    setErr(null);
-    setBusy(false);
-  }, [open]);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!tid) return;
-    if (!file) return setErr("Choose a CSV first.");
-    if (!goal.trim()) return setErr("Say what outreach should achieve.");
-    setBusy(true);
-    setErr(null);
-    try {
-      const r = await agentApi.importProspects(tid, file, goal.trim());
-      onDone(
-        [`Added ${r.added} ${r.added === 1 ? "prospect" : "prospects"}`, r.duplicates ? `${r.duplicates} already there` : null, r.skipped.length ? `${r.skipped.length} skipped (no email or LinkedIn)` : null]
-          .filter(Boolean)
-          .join(" · "),
-      );
-    } catch (e2) {
-      setErr(e2 instanceof Error ? e2.message : "Couldn't import that file.");
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal open={open} onClose={onClose} title="Add prospects" sub="Your agent plans each person against the objective before anything is sent.">
-      <form onSubmit={submit} style={{ display: "grid", gap: 14 }} noValidate>
-        <DropZone accept=".csv,text/csv" file={file} onFile={setFile} title="Drop a CSV or click to choose" hint="Columns: name, company, title, email, linkedin_url" />
-        <label className="cx-field">
-          <span>Objective</span>
-          <textarea className="cx-input" rows={2} style={{ minHeight: 64 }} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="What should outreach achieve with these people?" />
-        </label>
-        <div className="cx-chips" style={{ marginTop: -6 }}>
-          {OBJECTIVES.map((o) => (
-            <button type="button" key={o} className="cx-sug" style={{ height: 26, fontSize: 12 }} onClick={() => setGoal(o)}>
-              {o}
-            </button>
-          ))}
-        </div>
-        {err ? <p className="cx-err">{err}</p> : null}
-        <div className="cx-modal-f">
-          <button type="button" className="cx-btn ghost" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="cx-btn primary" disabled={busy}>
-            {busy ? <LoaderCircle className="cx-spin" /> : null} Add prospects
           </button>
         </div>
       </form>

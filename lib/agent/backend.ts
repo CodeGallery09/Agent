@@ -1,10 +1,15 @@
 import "server-only";
 import type {
   Asset,
+  Audience,
+  AudienceDetail,
   Card,
   ChatMessage,
   ChatReply,
   ImportResult,
+  LaunchInput,
+  LaunchResult,
+  NewAudience,
   Prospect,
   ProspectDetail,
   ProspectOp,
@@ -12,6 +17,7 @@ import type {
   TenantData,
 } from "./types";
 import { DemoBackend } from "./demo";
+import { AudienceBook, DEFAULT_OBJECTIVE, toCsv, type StoredAudience } from "./audiences";
 
 /**
  * The console's one seam to the agent. Route handlers under `/api/agent/*` only talk to this.
@@ -34,10 +40,17 @@ export interface AgentBackend {
   cards(tid: string): Promise<Card[]>;
   prospect(pid: string): Promise<ProspectDetail>;
   op(pid: string, op: ProspectOp): Promise<{ ok: true }>;
-  importProspects(tid: string, file: File, objective: string): Promise<ImportResult>;
   uploadAsset(tid: string, file: File, requestId: string | null): Promise<Asset>;
   /** Standing outreach instructions, where the backend exposes them (the live API does not). */
   instructions(tid: string): Promise<string | null>;
+  /** Named uploads of people. Saving one contacts nobody; `launch` turns its people into prospects. */
+  audiences(tid: string): Promise<Audience[]>;
+  audience(tid: string, aid: string): Promise<AudienceDetail>;
+  createAudience(tid: string, input: NewAudience): Promise<Audience>;
+  renameAudience(tid: string, aid: string, name: string): Promise<Audience>;
+  deleteAudience(tid: string, aid: string): Promise<{ ok: true }>;
+  /** With `dryRun`, only counts who would enter outreach. */
+  launch(tid: string, input: LaunchInput, dryRun?: boolean): Promise<LaunchResult>;
 }
 
 export class BackendError extends Error {
@@ -96,8 +109,11 @@ class HttpBackend implements AgentBackend {
   data(tid: string) {
     return this.call<TenantData>(`/api/tenants/${tid}/data`);
   }
-  prospects(tid: string) {
+  private rawProspects(tid: string) {
     return this.call<Prospect[]>(`/api/tenants/${tid}/prospects`);
+  }
+  async prospects(tid: string) {
+    return liveBook().tag(tid, await this.rawProspects(tid));
   }
   cards(tid: string) {
     return this.call<Card[]>(`/api/tenants/${tid}/cards`);
@@ -108,7 +124,7 @@ class HttpBackend implements AgentBackend {
   op(pid: string, op: ProspectOp) {
     return this.call<{ ok: true }>(`/api/prospects/${pid}/op`, { method: "POST", body: JSON.stringify({ op }) });
   }
-  importProspects(tid: string, file: File, objective: string) {
+  private importProspects(tid: string, file: File, objective: string) {
     const fd = new FormData();
     fd.append("file", file);
     fd.append("objective", objective);
@@ -123,7 +139,61 @@ class HttpBackend implements AgentBackend {
   async instructions() {
     return null;
   }
+
+  /*
+   * Audiences in live mode. gtm-agent has no audiences table yet, so the console keeps them in
+   * this server's memory and hands the people to the agent on launch, as a CSV to its prospect
+   * import (where they persist). Until gtm-agent stores audiences, a restart forgets the lists —
+   * never the people already launched. The Audiences tab says so.
+   */
+  async audiences(tid: string) {
+    const ps = await this.rawProspects(tid);
+    return liveBook()
+      .all(tid)
+      .map((a) => liveBook().summary(a, ps))
+      .reverse();
+  }
+  async audience(tid: string, aid: string) {
+    return liveBook().detail(liveBook().find(tid, aid), await this.rawProspects(tid));
+  }
+  async createAudience(tid: string, input: NewAudience) {
+    const a: StoredAudience = { id: `au_${crypto.randomUUID().slice(0, 12)}`, name: input.name, filename: input.filename, created_at: new Date().toISOString(), columns: input.columns, people: input.people, launches: [] };
+    liveBook().add(tid, a);
+    return liveBook().summary(a, await this.rawProspects(tid));
+  }
+  async renameAudience(tid: string, aid: string, name: string) {
+    return liveBook().summary(liveBook().rename(tid, aid, name), await this.rawProspects(tid));
+  }
+  async deleteAudience(tid: string, aid: string) {
+    liveBook().remove(tid, aid);
+    return { ok: true as const };
+  }
+  async launch(tid: string, input: LaunchInput, dryRun = false): Promise<LaunchResult> {
+    const [data, ps] = await Promise.all([this.data(tid), this.rawProspects(tid)]);
+    const strat = data.strategies.find((s) => s.id === input.strategy_id);
+    if (!strat) throw new BackendError(422, "Choose a strategy to launch.");
+    if (!input.audience_ids.length) throw new BackendError(422, "Choose at least one audience.");
+    const plan = liveBook().plan(tid, input.audience_ids, ps);
+    const objective = input.objective.trim() || DEFAULT_OBJECTIVE;
+    let enrolled = plan.fresh.length;
+    let already = plan.already;
+    if (!dryRun) {
+      if (plan.fresh.length) {
+        const csv = toCsv(plan.fresh.map((f) => f.person));
+        // the strategy rides in the objective: the agent works each prospect toward it
+        const r = await this.importProspects(tid, new File([csv], "audience.csv", { type: "text/csv" }), `${objective} (strategy: ${strat.name})`);
+        enrolled = r.added;
+        already += r.duplicates;
+      }
+      liveBook().record(tid, plan, { strategy_id: strat.id, strategy_name: strat.name, objective, at: new Date().toISOString() }, () => `ln_${crypto.randomUUID().slice(0, 12)}`);
+    }
+    return { strategy_name: strat.name, enrolled, already, people: plan.people };
+  }
 }
+
+// Survives hot reloads in dev; one per server instance in production (see the note above).
+const g = globalThis as { __fpAudienceBook?: AudienceBook };
+const liveBook = () => (g.__fpAudienceBook ??= new AudienceBook());
 
 let cached: AgentBackend | null = null;
 export function getBackend(): AgentBackend {

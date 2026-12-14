@@ -2,6 +2,9 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { consoleUser } from "./session";
 import { getBackend, type AgentBackend } from "./backend";
+import { readMapping, suggestMapping } from "./audiences";
+import { parseAudienceFile } from "@/lib/audiences/parseFile";
+import type { AudienceMapping } from "./types";
 
 /** 4 MB: Vercel rejects larger request bodies before our code runs. */
 export const MAX_UPLOAD = 4 * 1024 * 1024;
@@ -40,4 +43,30 @@ export function uploadedFile(fd: FormData): File | string {
   if (!(f instanceof File) || !f.size) return "Choose a file to upload.";
   if (f.size > MAX_UPLOAD) return "That file is over 4 MB.";
   return f;
+}
+
+/**
+ * A spreadsheet from a multipart body, read on the server (.xlsx through exceljs, .csv by our own
+ * reader) plus the field mapping the browser chose, or the suggested one.
+ */
+export async function readSheet(fd: FormData): Promise<{ file: File; headers: string[]; rows: string[][]; mapping: AudienceMapping } | string> {
+  const file = uploadedFile(fd);
+  if (typeof file === "string") return file;
+  const parsed = await parseAudienceFile(file);
+  if ("error" in parsed) return parsed.error.message;
+  const { headers, rows } = parsed.table;
+  let mapping = suggestMapping(headers);
+  const raw = fd.get("mapping");
+  if (typeof raw === "string" && raw.trim()) {
+    try {
+      mapping = readMapping(JSON.parse(raw), headers.length) ?? mapping;
+    } catch {
+      return "The column choices could not be read. Choose them again.";
+    }
+  }
+  return { file, headers, rows, mapping };
+}
+
+export function audienceName(raw: unknown): string {
+  return typeof raw === "string" ? raw.trim().replace(/\s+/g, " ") : "";
 }

@@ -13,6 +13,7 @@ import {
   Gauge,
   Globe,
   Paperclip,
+  Rocket,
   RotateCcw,
   Save,
   Search,
@@ -55,7 +56,7 @@ const STEP_ICON: Record<StepKind, typeof Search> = {
   metric: ChartColumn,
   other: Zap,
 };
-const VIEW_ICON: Record<View, typeof Search> = { plan: Gauge, strategy: Compass, outreach: Send, assets: FileText };
+const VIEW_ICON: Record<View, typeof Search> = { plan: Gauge, strategy: Compass, audiences: Users, outreach: Send, assets: FileText };
 
 const secs = (ms: number) => (ms < 10_000 ? `${(ms / 1000).toFixed(1)}s` : ms < 120_000 ? `${Math.round(ms / 1000)}s` : `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`);
 
@@ -214,7 +215,7 @@ export function Hello({ name, onAct }: { name: string; onAct: (a: Action) => voi
   const starts: { icon: ReactNode; title: string; sub: string; action: Action }[] = [
     { icon: <Telescope />, title: "Research the company", sub: "Profile, competitors and the facts it will use", action: { kind: "send", text: `Research ${name} and build our go-to-market plan.` } },
     { icon: <Target />, title: "Define who to reach", sub: "ICPs, personas, and what triggers a purchase", action: { kind: "send", text: "Define our ICP and the personas we should target." } },
-    { icon: <Users />, title: "Upload prospects", sub: "A CSV and the outcome you want from them", action: { kind: "import" } },
+    { icon: <Users />, title: "Upload an audience", sub: "An Excel or CSV of people. Name it; launch a strategy on it later", action: { kind: "audience" } },
     { icon: <FileUp />, title: "Share an asset", sub: "A deck or case study for the agent to score", action: { kind: "asset", requestId: null } },
   ];
   return (
@@ -247,7 +248,7 @@ type ComposerProps = {
   busy: boolean;
   suggestions: Suggestion[];
   onAct: (a: Action) => void;
-  onAttach: (kind: "import" | "asset") => void;
+  onAttach: (kind: "audience" | "asset") => void;
   note: ReactNode;
 };
 
@@ -285,7 +286,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
             <motion.div className="cx-sugs" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.2 }}>
               {suggestions.map((s) => (
                 <button key={s.label} className="cx-sug" onClick={() => onAct(s.action)}>
-                  {s.action.kind === "import" ? <Users /> : <Sparkles />}
+                  {s.action.kind === "audience" ? <Users /> : s.action.kind === "launch" ? <Rocket /> : <Sparkles />}
                   {s.label}
                 </button>
               ))}
@@ -322,13 +323,13 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
               <AnimatePresence>
                 {menu ? (
                   <motion.div className="cx-popover" role="menu" initial={{ opacity: 0, y: 6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 4, scale: 0.98 }} transition={{ duration: 0.16, ease: EASE }}>
-                    <button role="menuitem" className="cx-pop-item" onClick={() => (setMenu(false), onAttach("import"))}>
+                    <button role="menuitem" className="cx-pop-item" onClick={() => (setMenu(false), onAttach("audience"))}>
                       <span className="cx-start-ic">
                         <Users />
                       </span>
                       <span>
-                        <b>Prospects</b>
-                        <span>A CSV of people to reach, and the outcome you want</span>
+                        <b>An audience</b>
+                        <span>An Excel or CSV of people. You name it; nobody is contacted until you launch</span>
                       </span>
                     </button>
                     <button role="menuitem" className="cx-pop-item" onClick={() => (setMenu(false), onAttach("asset"))}>

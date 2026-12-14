@@ -1,20 +1,23 @@
 /**
- * The console's read of where a company stands: the five stages of the growth plan, what needs
+ * The console's read of where a company stands: the six stages of the growth plan, what needs
  * the user, the single most useful next step, and the suggestion chips above the composer. All
  * derived from the agent's own tables and prospects, nothing stored. Pure and import-free
  * (tests/agentPlan.test.mjs).
  */
 
-import type { Prospect, Tenant, TenantData } from "./types.ts";
+import type { Audience, Prospect, Tenant, TenantData } from "./types.ts";
 import type { View } from "./steps.ts";
 
-export type StageId = "company" | "audience" | "strategy" | "assets" | "outreach";
+export type StageId = "company" | "icp" | "strategy" | "audiences" | "assets" | "outreach";
 export type Stage = { id: StageId; title: string; status: "done" | "now" | "todo"; summary: string; view: View };
 
 export type Action =
   | { kind: "send"; text: string }
   | { kind: "focus" }
-  | { kind: "import" }
+  /** Open the upload for a new audience. */
+  | { kind: "audience" }
+  /** Open the launch dialog, optionally with an audience and a strategy already chosen. */
+  | { kind: "launch"; audienceId?: string | null; strategyId?: string | null }
   | { kind: "asset"; requestId: string | null }
   | { kind: "prospect"; id: string };
 
@@ -32,7 +35,10 @@ export function neededAssets(d: TenantData) {
   return d.asset_requests.filter((a) => a.status === "needed").sort((a, b) => a.priority - b.priority);
 }
 
-export function stages(d: TenantData, ps: Prospect[]): Stage[] {
+/** Audiences nobody has launched a strategy on yet, newest first. */
+export const waiting = (auds: Audience[]) => auds.filter((a) => !a.launches.length);
+
+export function stages(d: TenantData, ps: Prospect[], auds: Audience[]): Stage[] {
   const profile = d.company_profiles[0];
   const strat = activeStrategy(d);
   const needed = neededAssets(d);
@@ -43,15 +49,24 @@ export function stages(d: TenantData, ps: Prospect[]): Stage[] {
 
   const done: Record<StageId, boolean> = {
     company: !!profile,
-    audience: d.icps.length > 0 && d.personas.length > 0,
+    icp: d.icps.length > 0 && d.personas.length > 0,
     strategy: !!strat,
+    audiences: auds.length > 0,
     assets: d.assets.length > 0 && p1 === 0,
     outreach: contacted > 0,
   };
   const list: Omit<Stage, "status">[] = [
     { id: "company", title: "Company", view: "strategy", summary: profile ? (profile.one_liner || profile.name || "Profile started") : "Not researched yet" },
-    { id: "audience", title: "Audiences", view: "strategy", summary: done.audience ? `${n(d.icps.length, "ICP")} · ${n(d.personas.length, "persona")}` : d.icps.length ? `${n(d.icps.length, "ICP")} · no personas yet` : "Who to reach, not defined yet" },
+    { id: "icp", title: "Ideal customer", view: "strategy", summary: done.icp ? `${n(d.icps.length, "ICP")} · ${n(d.personas.length, "persona")}` : d.icps.length ? `${n(d.icps.length, "ICP")} · no personas yet` : "Who to reach, not defined yet" },
     { id: "strategy", title: "Strategy", view: "strategy", summary: strat ? strat.name : "Not built yet" },
+    {
+      id: "audiences",
+      title: "Audiences",
+      view: "audiences",
+      summary: auds.length
+        ? `${n(auds.length, "audience")} · ${n(auds.reduce((k, a) => k + a.size, 0), "person", "people")}${waiting(auds).length ? ` · ${waiting(auds).length} not launched` : " · all launched"}`
+        : "No people uploaded yet",
+    },
     {
       id: "assets",
       title: "Assets",
@@ -96,7 +111,7 @@ export function awaitingQuestion(lastReply: string | null): string | null {
   return (start >= 0 ? q.slice(start + 2) : q).trim();
 }
 
-export function nextStep(t: Tenant, d: TenantData, ps: Prospect[], awaiting: string | null = null): Next {
+export function nextStep(t: Tenant, d: TenantData, ps: Prospect[], auds: Audience[], awaiting: string | null = null): Next {
   if (awaiting) return { title: "Answer your agent", detail: awaiting, action: { kind: "focus" } };
   const site = t.website ? t.website.replace(/^https?:\/\//, "").replace(/\/$/, "") : null;
   if (!d.company_profiles.length)
@@ -107,21 +122,31 @@ export function nextStep(t: Tenant, d: TenantData, ps: Prospect[], awaiting: str
     return { title: "Build the strategy", detail: "Motion, channels, messaging and funnel math.", action: { kind: "send", text: "Build a go-to-market strategy for our main ICP." } };
   const flagged = ps.find((p) => p.flag_level === "action");
   if (flagged) return { title: `Reply to ${flagged.name ?? "a prospect"}`, detail: flagged.flag_reason ?? "They need a decision from you.", action: { kind: "prospect", id: flagged.id } };
+  if (!auds.length) return { title: "Upload an audience", detail: "An Excel or CSV of the people to reach. Name it; nobody is contacted until you launch.", action: { kind: "audience" } };
+  const ready = waiting(auds)[0];
+  const strat = activeStrategy(d)!;
+  if (ready)
+    return {
+      title: `Launch on ${ready.name}`,
+      detail: `${n(ready.size, "person", "people")}${ready.stats.enrolled ? `, ${ready.stats.enrolled} already in outreach` : ""} · “${strat.name}”`,
+      action: { kind: "launch", audienceId: ready.id, strategyId: strat.id },
+    };
   const asset = neededAssets(d).find((a) => a.priority === 1);
   if (asset) return { title: `Upload the ${asset.name.toLowerCase()}`, detail: asset.why ?? "Your agent asked for it first.", action: { kind: "asset", requestId: asset.id } };
-  if (!ps.length) return { title: "Add prospects", detail: "Upload a CSV and say what outreach should achieve.", action: { kind: "import" } };
   return { title: "Check in on outreach", detail: "Replies, meetings and anything waiting on you.", action: { kind: "send", text: "How is outreach going?" } };
 }
 
 /** Chips above the composer. None while the agent is waiting on an answer to its own question. */
-export function suggestions(d: TenantData | null, ps: Prospect[], lastReply: string | null): Suggestion[] {
+export function suggestions(d: TenantData | null, ps: Prospect[], auds: Audience[], lastReply: string | null): Suggestion[] {
   if (awaitingQuestion(lastReply)) return [];
   const send = (label: string, text = label): Suggestion => ({ label, action: { kind: "send", text } });
   if (!d || !d.company_profiles.length) return [];
   if (!activeStrategy(d)) return [send("Build the strategy", "Build a go-to-market strategy for our main ICP."), send("Show me the ICP", "Walk me through the ICP and personas.")];
+  const ready = waiting(auds)[0];
+  const launch: Suggestion[] = ready ? [{ label: `Launch on ${ready.name.length > 28 ? `${ready.name.slice(0, 27)}…` : ready.name}`, action: { kind: "launch", audienceId: ready.id } }] : [];
   if (!ps.length)
     return [
-      { label: "Upload prospects", action: { kind: "import" } },
+      ...(auds.length ? launch : [{ label: "Upload an audience", action: { kind: "audience" } } as Suggestion]),
       send("What assets do you still need?"),
       send("Walk me through the strategy"),
       send("Who are we up against?", "Who are our competitors?"),
@@ -129,6 +154,7 @@ export function suggestions(d: TenantData | null, ps: Prospect[], lastReply: str
   return [
     send("How is outreach going?"),
     send("What needs me?", "What needs my attention?"),
+    ...launch,
     send("Make the tone more direct"),
     send("Track meetings booked", "Track meetings booked on the dashboard"),
     send("What should I focus on?", "What should I focus on this week?"),

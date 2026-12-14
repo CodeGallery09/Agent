@@ -21,7 +21,9 @@ import type {
   ChatReply,
   CompanyProfile,
   Icp,
-  ImportResult,
+  LaunchInput,
+  LaunchResult,
+  NewAudience,
   Persona,
   Prospect,
   ProspectDetail,
@@ -33,6 +35,7 @@ import type {
   ToolCall,
   Touch,
 } from "./types.ts";
+import { AudienceBook, DEFAULT_OBJECTIVE, matchAudience, objectiveFor, type StoredAudience } from "./audiences.ts";
 
 type Card0 = { id: string; title: string; explanation: string; metric: Metric };
 type Metric = "reply_rate" | "meetings" | "accepted" | "contacted" | "emails";
@@ -47,6 +50,8 @@ type Workspace = {
   instructions: string | null;
   /** New companies are built by interview in demo mode: 0 = not started, 1–3 = asking, 4 = plan built. */
   interview: number;
+  /** Named uploads of people; nobody in one is contacted until a strategy is launched on it. */
+  book: AudienceBook;
 };
 
 const MIN = 60_000;
@@ -80,7 +85,7 @@ const PEOPLE: P0[] = [
   ["Grace Lindqvist", "Finance Director", "Silverline Clinics", "new", null],
   ["Owen Brady", "Controller", "Copperleaf Media", "new", null],
   ["Ines Duarte", "AP Lead", "Bluefin Marine", "new", null],
-  ["Ravi Menon", "Assistant Controller", "Kestrel Software", "error", "not_found", ["action", "No LinkedIn profile matched and no email on file. Add one or remove them."]],
+  ["Ravi Menon", "Assistant Controller", "Kestrel Software", "error", "not_found", ["action", "Email bounced and the LinkedIn link opens no profile. Add a working address or remove them."]],
 ];
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
@@ -245,8 +250,9 @@ function seedSample(now: number): Workspace {
       sent: 0,
       replies: 0,
       last_touch: null,
+      audience_ids: ["au_1"],
+      strategy_id: "st_1",
     };
-    if (status === "error") p.email = null;
     const ts = sampleTouches(p, now, i);
     touches.set(id, ts);
     prospects.push(withCounts(p, ts));
@@ -306,7 +312,95 @@ function seedSample(now: number): Workspace {
     chat,
     instructions: "Keep LinkedIn notes under 200 characters. Never mention pricing in a first message.",
     interview: 4,
+    book: sampleBook(now, prospects, objective),
   };
+}
+
+/* ------------------------------------------------------------------ sample audiences */
+
+const FIRST = ["Alma", "Bruno", "Celia", "Dev", "Elena", "Farid", "Greta", "Hugo", "Iris", "Jonas", "Keira", "Luca", "Mara", "Nils", "Olive", "Paulo", "Quinn", "Rosa", "Silas", "Tara"];
+const LAST = ["Abbott", "Brandt", "Castillo", "Desai", "Eriksen", "Farouk", "Gallo", "Hale", "Ibarra", "Jensen", "Kowal", "Lindgren", "Moreau", "Novak", "Okoye", "Petrov", "Quist", "Romero", "Sato", "Trent"];
+const FIRMS = ["Alder Freight", "Birchway Health", "Cinder Labs", "Dovetail Supply", "Elmstone Foods", "Fernhill Clinics", "Granite Row", "Harbinger Logistics", "Ivy Lane Retail", "Juniper Analytics", "Kiln Software", "Lumen Marine", "Millbrook Media", "Northwind Parts", "Oakridge Dental", "Pinecrest Group", "Quayside Foods", "Redfern Systems", "Stonebridge Care", "Tamarack Tools"];
+const ROLES = ["Controller", "Assistant Controller", "VP Finance", "Finance Director", "Head of Finance", "AP Manager"];
+
+/**
+ * Two lists: the one the running strategy was launched on (the 14 prospects), and a newer upload
+ * that has not been launched — 20 new people plus 2 who are already in outreach, so a launch on it
+ * shows what "left alone" means.
+ */
+function sampleBook(now: number, prospects: Prospect[], objective: string): AudienceBook {
+  const book = new AudienceBook();
+  const regions = ["United States", "United Kingdom"];
+  book.add("t_ledgerline", {
+    id: "au_1",
+    name: "NetSuite finance leaders",
+    filename: "netsuite-finance-leaders.xlsx",
+    created_at: iso(now - 11 * DAY - 3 * HOUR),
+    columns: ["Full name", "Title", "Company", "Email", "LinkedIn", "Region"],
+    people: prospects.map((p, i) => ({ name: p.name, company: p.company, title: p.title, email: p.email, linkedin_url: p.linkedin_url, extra: { Region: regions[i % 2] } })),
+    launches: [{ id: "ln_1", strategy_id: "st_1", strategy_name: "Signal-led outreach to new finance leaders", objective, at: iso(now - 11 * DAY - 2 * HOUR), enrolled: prospects.length, already: 0 }],
+    sample: true,
+  });
+  const fresh = FIRST.map((f, i) => ({
+    name: `${f} ${LAST[i]}`,
+    company: FIRMS[i],
+    title: ROLES[i % ROLES.length],
+    email: `${slug(f)}@${slug(FIRMS[i])}.example`,
+    linkedin_url: i % 2 === 0 ? `https://linkedin.example/in/${slug(f)}-${slug(LAST[i])}` : null,
+  }));
+  const overlap = prospects.filter((p) => p.name === "Hannah Cole" || p.name === "Owen Brady").map((p) => ({ name: p.name, company: p.company, title: p.title, email: p.email, linkedin_url: p.linkedin_url }));
+  book.add("t_ledgerline", {
+    id: "au_2",
+    name: "Q1 controllers, conference list",
+    filename: "q1-controllers.csv",
+    created_at: iso(now - 2 * DAY - 5 * HOUR),
+    columns: ["First name", "Last name", "Job title", "Company", "Work email", "LinkedIn URL"],
+    people: [...fresh.slice(0, 9), ...overlap, ...fresh.slice(9)],
+    launches: [],
+    sample: true,
+  });
+  return book;
+}
+
+/** Launch a strategy on audiences: their people become prospects, except anyone who already is. */
+function launchIn(w: Workspace, input: LaunchInput, dryRun: boolean, now: number): LaunchResult {
+  const strat = w.data.strategies.find((s) => s.id === input.strategy_id);
+  if (!strat) throw Object.assign(new Error("Choose a strategy to launch."), { status: 422 });
+  if (!input.audience_ids.length) throw Object.assign(new Error("Choose at least one audience."), { status: 422 });
+  const objective = input.objective.trim() || DEFAULT_OBJECTIVE;
+  const plan = w.book.plan(w.tenant.id, input.audience_ids, w.prospects);
+  if (!dryRun) {
+    plan.fresh.forEach(({ person, audienceId }, i) => {
+      const first = person.name?.split(" ")[0] ?? "them";
+      const p: Prospect = {
+        id: uid("pr"),
+        name: person.name,
+        company: person.company,
+        title: person.title,
+        email: person.email,
+        linkedin_url: person.linkedin_url,
+        status: "new",
+        paused: false,
+        plan: planFor("new", first),
+        next_action_at: iso(now + (20 + (i % 12) * 10) * MIN),
+        reply_pending_at: null,
+        flag_level: null,
+        flag_reason: null,
+        li_state: null,
+        objective,
+        updated_at: iso(now),
+        sent: 0,
+        replies: 0,
+        last_touch: null,
+        audience_ids: [audienceId],
+        strategy_id: strat.id,
+      };
+      w.prospects.push(p);
+      w.touches.set(p.id, []);
+    });
+    w.book.record(w.tenant.id, plan, { strategy_id: strat.id, strategy_name: strat.name, objective, at: iso(now) }, () => uid("ln"));
+  }
+  return { strategy_name: strat.name, enrolled: plan.fresh.length, already: plan.already, people: plan.people };
 }
 
 function planFor(status: ProspectStatus, first: string): string {
@@ -479,14 +573,14 @@ function interview(w: Workspace, msg: string, now: number): ChatReply {
   );
   w.interview = 4;
   return {
-    reply: `That's enough for a first plan. It's on the right.\n\n- Strategy: reach people within 90 days of "${(triggers[0] ?? msg.trim()).toLowerCase()}", LinkedIn first, then email\n- Funnel: 400 prospects at about 3% positive reply and 60% booking gives about 7 meetings\n- 3 assets requested, two of them first priority\n\nNext: upload a customer story or one-pager with the paperclip, then a CSV of prospects to start outreach.`,
+    reply: `That's enough for a first plan. It's on the right.\n\n- Strategy: reach people within 90 days of "${(triggers[0] ?? msg.trim()).toLowerCase()}", LinkedIn first, then email\n- Funnel: 400 prospects at about 3% positive reply and 60% booking gives about 7 meetings\n- 3 assets requested, two of them first priority\n\nNext: upload the people you want to reach as an audience (an Excel or CSV, with the paperclip), then launch the strategy on it.`,
     tools,
   };
 }
 
 function outreachSummary(w: Workspace): string {
   const ps = w.prospects;
-  if (!ps.length) return "No prospects yet. Upload a CSV with the paperclip (name, company, title, email or LinkedIn URL) and give me the objective; I'll plan each one.";
+  if (!ps.length) return "Nobody is in outreach yet. Upload an audience with the paperclip (an Excel or CSV of people), name it, then launch the strategy on it.";
   const count = (s: ProspectStatus) => ps.filter((p) => p.status === s).length;
   const contacted = ps.filter((p) => p.sent > 0).length;
   const replied = ps.filter((p) => p.replies > 0);
@@ -515,12 +609,13 @@ function plainSummary(w: Workspace): string {
     `Where ${w.tenant.name} stands:`,
     "",
     `- Company: ${d.company_profiles[0]?.one_liner ?? "profile started"}`,
-    `- Audiences: ${d.icps.length} ${d.icps.length === 1 ? "ICP" : "ICPs"}, ${d.personas.length} ${d.personas.length === 1 ? "persona" : "personas"}`,
+    `- Ideal customer: ${d.icps.length} ${d.icps.length === 1 ? "ICP" : "ICPs"}, ${d.personas.length} ${d.personas.length === 1 ? "persona" : "personas"}`,
     `- Strategy: ${strat ? strat.name : "not built yet"}`,
+    `- Audiences: ${w.book.all(w.tenant.id).length} uploaded, ${w.book.all(w.tenant.id).filter((a) => !a.launches.length).length} not launched`,
     `- Assets: ${d.assets.length} uploaded, ${needed.length} still needed`,
     `- Outreach: ${w.prospects.length} prospects, ${w.prospects.filter((p) => p.replies > 0).length} replied`,
     "",
-    needed.length ? `The most useful thing you can do next: upload the ${needed.sort((a, b) => a.priority - b.priority)[0].name.toLowerCase()}.` : "Everything I asked for is in. Upload more prospects to widen the funnel.",
+    needed.length ? `The most useful thing you can do next: upload the ${needed.sort((a, b) => a.priority - b.priority)[0].name.toLowerCase()}.` : "Everything I asked for is in. Upload another audience to widen the funnel.",
   ].join("\n");
 }
 
@@ -529,6 +624,30 @@ function agent(w: Workspace, message: string, now: number): ChatReply {
   const m = msg.toLowerCase();
 
   if (!w.sample && w.interview < 4) return interview(w, msg, now);
+
+  // Launch a strategy on an audience: the one named, or the only one not launched yet.
+  if (/\b(launch|kick off|roll out|start (the )?(strategy|outreach|campaign)|run (the )?strategy)/.test(m)) {
+    const s = w.data.strategies.find((x) => x.status === "active") ?? w.data.strategies[0];
+    if (!s) return { reply: "There's no strategy to launch yet. Tell me who your best customer is and I'll build one.", tools: [] };
+    const auds = w.book.all(w.tenant.id);
+    if (!auds.length)
+      return { reply: "There's no audience to launch on yet. Upload a spreadsheet of people with the paperclip and give it a name; then say \"launch on\" and its name.", tools: [] };
+    const fresh = auds.filter((a) => !a.launches.length);
+    const target = matchAudience(auds, msg) ?? (fresh.length === 1 ? fresh[0] : null);
+    if (!target)
+      return {
+        reply: `${auds.map((a) => `- ${a.name}: ${a.people.length} people${a.launches.length ? ", already launched" : ""}`).join("\n")}\n\nWhich audience should I launch "${s.name}" on?`,
+        tools: [call("list_audiences", {}, `[${auds.length} audiences]`)],
+      };
+    const objective = objectiveFor(auds, s.id);
+    const r = launchIn(w, { strategy_id: s.id, audience_ids: [target.id], objective }, false, now);
+    return {
+      reply: r.enrolled
+        ? `Launched "${s.name}" on ${target.name}. ${r.enrolled} ${r.enrolled === 1 ? "person enters" : "people enter"} outreach${r.already ? `; ${r.already} ${r.already === 1 ? "was" : "were"} already in it and ${r.already === 1 ? "is" : "are"} left alone` : ""}.\n\nObjective: ${objective.charAt(0).toLowerCase()}${objective.slice(1)}. I plan each person before anything goes out, and the first invitations go in the next working-hours run.`
+        : `Everyone in ${target.name} is already in outreach, so nothing new was started.`,
+      tools: [call("list_audiences", {}, `[${auds.length} audiences]`), call("launch_audience", { strategy: s.name, audience: target.name, enrolled: r.enrolled, already: r.already, objective })],
+    };
+  }
 
   // Standing instructions: tone and rules for every prospect's next message.
   if (/\b(tone|shorter|casual|formal|direct|friendl\w*|never|always|don't|do not|avoid|mention|instructions?|rules?|sign off|signature)\b/.test(m) && !/\b(track|cards?|metrics?)\b/.test(m)) {
@@ -570,6 +689,28 @@ function agent(w: Workspace, message: string, now: number): ChatReply {
     };
   }
 
+  // Which audiences exist and how each is doing.
+  if (/\b(audiences?|uploads?|spreadsheets?|excel|segments?|lists?)\b/.test(m) && !/\b(icp|persona|ideal)/.test(m)) {
+    const auds = w.book.all(w.tenant.id);
+    if (!auds.length || /\b(upload|add|import|new)\b/.test(m))
+      return {
+        reply: `${auds.length ? "" : "No audiences yet. "}Upload an Excel or CSV file with the paperclip and choose "An audience". I read name, company, title, email and LinkedIn URL, keep every other column for personalising, and you name the batch. Nobody in it is contacted until you launch a strategy on it.`,
+        tools: [],
+      };
+    const lines = auds.map((a) => {
+      const sum = w.book.summary(a, w.prospects);
+      const last = a.launches[a.launches.length - 1];
+      return last
+        ? `- ${a.name}: ${a.people.length} people, running on "${last.strategy_name}". ${sum.stats.contacted} contacted, ${sum.stats.replied} replied`
+        : `- ${a.name}: ${a.people.length} people, not launched yet`;
+    });
+    const fresh = auds.find((a) => !a.launches.length);
+    return {
+      reply: `${lines.join("\n")}${fresh ? `\n\nSay "launch on ${fresh.name}" when you want me to start on it.` : ""}`,
+      tools: [call("list_audiences", {}, `[${auds.length} audiences]`)],
+    };
+  }
+
   if (/\b(how('s| is| are)|going|status|progress|update me|results|repl(y|ies)|needs? (me|you)|attention|waiting on|flag|pipeline)\b/.test(m)) {
     return { reply: outreachSummary(w), tools: [call("list_outreach", {}, `[${w.prospects.length} prospects]`)] };
   }
@@ -594,10 +735,10 @@ function agent(w: Workspace, message: string, now: number): ChatReply {
     };
   }
 
-  if (/\b(icp|persona|audience|target|who should|segment)/.test(m)) {
+  if (/\b(icp|persona|ideal customer|target|who should)/.test(m)) {
     const icp = w.data.icps.find((i) => i.status === "active") ?? w.data.icps[0];
     if (!icp) return { reply: "There's no ICP yet. Tell me who your best customer is and I'll draft one.", tools: [] };
-    const refine = msg.replace(/^(please\s+)?(refine|update|change|tighten|narrow|focus)\s+(the\s+)?(icp|audience|persona[s]?)\s*(to|on|:)?\s*/i, "").trim();
+    const refine = msg.replace(/^(please\s+)?(refine|update|change|tighten|narrow|focus)\s+(the\s+)?(icp|ideal customer|persona[s]?)\s*(to|on|:)?\s*/i, "").trim();
     const isEdit = /\b(refine|update|change|tighten|narrow|focus|add|exclude|remove|only)\b/.test(m) && refine.length > 3;
     if (isEdit) {
       const f = (icp.firmographics && typeof icp.firmographics === "object" ? icp.firmographics : {}) as Record<string, unknown>;
@@ -635,7 +776,7 @@ function agent(w: Workspace, message: string, now: number): ChatReply {
 
   if (/\b(prospects?|csv|leads?|import|list of)\b/.test(m)) {
     return {
-      reply: "Upload a CSV with the paperclip and choose \"Prospects\". Columns I read: name, company, title, email, linkedin_url. Then tell me the objective, for example \"book a 20-minute intro\", and I'll plan each person before anything is sent.",
+      reply: "People come in as an audience: upload an Excel or CSV file with the paperclip, choose \"An audience\" and name it. Then launch a strategy on it and say what outreach should achieve, for example \"book a 20-minute intro\". I plan each person before anything is sent.",
       tools: [],
     };
   }
@@ -645,41 +786,9 @@ function agent(w: Workspace, message: string, now: number): ChatReply {
   }
 
   return {
-    reply: `I run ${w.tenant.name}'s growth plan from here. Things you can ask:\n\n- "How is outreach going?"\n- "Make the tone more direct" or "never mention pricing"\n- "Narrow the ICP to companies over 500 people"\n- "Track meetings booked on the dashboard"\n- "Pause outreach" / "resume"\n- "What assets do you still need?"`,
+    reply: `I run ${w.tenant.name}'s growth plan from here. Things you can ask:\n\n- "How is outreach going?"\n- "Make the tone more direct" or "never mention pricing"\n- "Narrow the ICP to companies over 500 people"\n- "Track meetings booked on the dashboard"\n- "Pause outreach" / "resume"\n- "Which audiences do we have?" / "Launch on Q1 controllers"\n- "What assets do you still need?"`,
     tools: [],
   };
-}
-
-/* ------------------------------------------------------------------ CSV */
-
-function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = "";
-  let q = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (q) {
-      if (c === '"' && text[i + 1] === '"') {
-        cell += '"';
-        i++;
-      } else if (c === '"') q = false;
-      else cell += c;
-    } else if (c === '"') q = true;
-    else if (c === ",") {
-      row.push(cell);
-      cell = "";
-    } else if (c === "\n" || c === "\r") {
-      if (c === "\r" && text[i + 1] === "\n") i++;
-      row.push(cell);
-      if (row.some((x) => x.trim())) rows.push(row);
-      row = [];
-      cell = "";
-    } else cell += c;
-  }
-  row.push(cell);
-  if (row.some((x) => x.trim())) rows.push(row);
-  return rows;
 }
 
 /* ------------------------------------------------------------------ the backend */
@@ -727,7 +836,7 @@ export class DemoBackend {
 
   async createTenant(name: string, website: string | null): Promise<Tenant> {
     const tenant: Tenant = { id: uid("t"), name: name.trim(), website: website?.trim() || null, created_at: iso(Date.now()) };
-    this.spaces.set(tenant.id, { tenant, sample: false, data: emptyData(), prospects: [], touches: new Map(), cards: [], chat: [], instructions: null, interview: 0 });
+    this.spaces.set(tenant.id, { tenant, sample: false, data: emptyData(), prospects: [], touches: new Map(), cards: [], chat: [], instructions: null, interview: 0, book: new AudienceBook() });
     this.order.push(tenant.id);
     return tenant;
   }
@@ -752,7 +861,7 @@ export class DemoBackend {
 
   async prospects(tid: string): Promise<Prospect[]> {
     const w = this.ws(tid);
-    return [...w.prospects].sort((a, b) => Number(a.flag_level === null) - Number(b.flag_level === null) || b.updated_at.localeCompare(a.updated_at));
+    return w.book.tag(tid, [...w.prospects]).sort((a, b) => Number(a.flag_level === null) - Number(b.flag_level === null) || b.updated_at.localeCompare(a.updated_at));
   }
 
   async cards(tid: string): Promise<Card[]> {
@@ -799,54 +908,39 @@ export class DemoBackend {
     return { ok: true };
   }
 
-  async importProspects(tid: string, file: File, objective: string): Promise<ImportResult> {
+  /* ---------------------------------------------------------------- audiences */
+
+  async audiences(tid: string) {
     const w = this.ws(tid);
-    const rows = parseCsv(await file.text());
-    const head = (rows.shift() ?? []).map((h) => h.trim().toLowerCase().replace(/[^a-z]/g, ""));
-    const col = (...names: string[]) => head.findIndex((h) => names.includes(h));
-    const ix = { name: col("name", "fullname"), first: col("firstname"), last: col("lastname"), company: col("company", "companyname", "organization"), title: col("title", "jobtitle", "position"), email: col("email", "emailaddress", "workemail"), li: col("linkedinurl", "linkedin", "linkedinprofile", "profileurl") };
-    const res: ImportResult = { added: 0, duplicates: 0, skipped: [] };
-    const now = Date.now();
-    rows.forEach((r, i) => {
-      const get = (k: number) => (k >= 0 ? (r[k] ?? "").trim() : "");
-      const name = get(ix.name) || [get(ix.first), get(ix.last)].filter(Boolean).join(" ");
-      const email = get(ix.email).toLowerCase() || null;
-      const li = get(ix.li) || null;
-      if (!email && !li) {
-        res.skipped.push(`Row ${i + 2}: no email or LinkedIn URL`);
-        return;
-      }
-      if (w.prospects.some((p) => (email && p.email === email) || (li && p.linkedin_url === li))) {
-        res.duplicates++;
-        return;
-      }
-      const p: Prospect = {
-        id: uid("pr"),
-        name: name || null,
-        company: get(ix.company) || null,
-        title: get(ix.title) || null,
-        email,
-        linkedin_url: li,
-        status: "new",
-        paused: false,
-        plan: planFor("new", name.split(" ")[0] || "their"),
-        next_action_at: iso(now + HOUR),
-        reply_pending_at: null,
-        flag_level: null,
-        flag_reason: null,
-        li_state: null,
-        objective,
-        updated_at: iso(now),
-        sent: 0,
-        replies: 0,
-        last_touch: null,
-      };
-      w.prospects.push(p);
-      w.touches.set(p.id, []);
-      res.added++;
-    });
-    return res;
+    return w.book.all(tid).map((a) => w.book.summary(a, w.prospects)).reverse();
   }
+
+  async audience(tid: string, aid: string) {
+    const w = this.ws(tid);
+    return w.book.detail(w.book.find(tid, aid), w.prospects);
+  }
+
+  async createAudience(tid: string, input: NewAudience) {
+    const w = this.ws(tid);
+    const a: StoredAudience = { id: uid("au"), name: input.name, filename: input.filename, created_at: iso(Date.now()), columns: input.columns, people: input.people, launches: [] };
+    w.book.add(tid, a);
+    return w.book.summary(a, w.prospects);
+  }
+
+  async renameAudience(tid: string, aid: string, name: string) {
+    const w = this.ws(tid);
+    return w.book.summary(w.book.rename(tid, aid, name), w.prospects);
+  }
+
+  async deleteAudience(tid: string, aid: string) {
+    this.ws(tid).book.remove(tid, aid);
+    return { ok: true as const };
+  }
+
+  async launch(tid: string, input: LaunchInput, dryRun = false): Promise<LaunchResult> {
+    return launchIn(this.ws(tid), input, dryRun, Date.now());
+  }
+
 
   async uploadAsset(tid: string, file: File, requestId: string | null): Promise<Asset> {
     const w = this.ws(tid);

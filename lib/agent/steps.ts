@@ -8,7 +8,7 @@ import type { ToolCall } from "./types.ts";
 
 export type StepKind = "search" | "web" | "enrich" | "read" | "save" | "remove" | "outreach" | "metric" | "other";
 export type Step = { kind: StepKind; label: string; detail: string | null; error: boolean };
-export type View = "plan" | "strategy" | "outreach" | "assets";
+export type View = "plan" | "strategy" | "audiences" | "outreach" | "assets";
 /** `section` names the block in that view to scroll to and highlight (`data-sec` in the panel). */
 export type Artifact = { view: View; label: string; section: string };
 
@@ -16,8 +16,8 @@ const TABLES: Record<string, [string, string, View, string]> = {
   company_profiles: ["company profile", "company profiles", "strategy", "company"],
   competitors: ["competitor", "competitors", "strategy", "competitors"],
   knowledge: ["note", "notes", "strategy", "knowledge"],
-  icps: ["ICP", "ICPs", "strategy", "audiences"],
-  personas: ["persona", "personas", "strategy", "audiences"],
+  icps: ["ICP", "ICPs", "strategy", "icp"],
+  personas: ["persona", "personas", "strategy", "icp"],
   strategies: ["strategy", "strategies", "strategy", "strategy"],
   asset_requests: ["asset request", "asset requests", "assets", "requests"],
   assets: ["asset", "assets", "assets", "uploaded"],
@@ -97,6 +97,12 @@ export function describeStep(call: ToolCall): Step {
       const ids = Array.isArray(a.prospect_ids) ? a.prospect_ids.length : 0;
       return s("outreach", `Updated ${ids} ${ids === 1 ? "prospect" : "prospects"}`, clip(a.instruction ?? a.status ?? (a.paused ? "paused" : null)));
     }
+    case "list_audiences":
+      return s("read", "Checked the audiences");
+    case "launch_audience": {
+      const n = typeof a.enrolled === "number" ? a.enrolled : 0;
+      return s("outreach", `Launched “${clip(a.strategy, 40) ?? "the strategy"}” on ${clip(a.audience, 40) ?? "an audience"}`, `${n} ${n === 1 ? "person" : "people"} entered outreach${typeof a.already === "number" && a.already ? `, ${a.already} already in it` : ""}`);
+    }
     case "add_dashboard_card":
       return s("metric", `Added the metric “${clip(a.title, 40) ?? "card"}”`, clip(a.explanation));
     case "list_dashboard_cards":
@@ -129,6 +135,9 @@ export function artifactsOf(tools: ToolCall[] | null | undefined): Artifact[] {
       bump("rules", "outreach", "rules", () => "Rules updated", 0);
     } else if (c.tool === "update_outreach") {
       bump("outreach", "outreach", "prospects", () => "Outreach updated", 0);
+    } else if (c.tool === "launch_audience") {
+      const n = typeof a.enrolled === "number" ? a.enrolled : 0;
+      bump("launch", "outreach", "prospects", () => (n ? `${n} new in outreach` : "Outreach checked"), 0);
     } else if (c.tool === "add_dashboard_card") {
       bump("cards", "plan", "metrics", (n) => `${n} new ${n === 1 ? "metric" : "metrics"}`, 1);
     }

@@ -27,6 +27,8 @@ import {
   Upload,
   Users,
   Zap,
+  Rocket,
+  Users as UsersIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { agentApi, type TenantState } from "@/lib/agent/client";
@@ -62,23 +64,23 @@ const Refine = ({ onClick, label = "Refine" }: { onClick: () => void; label?: st
 /* ================================================================== Plan */
 
 export function PlanView({ st, tenant, onAct, onAsk, onView, awaiting, busy }: Common & { awaiting: string | null; busy: boolean }) {
-  const s = stages(st.data, st.prospects);
+  const s = stages(st.data, st.prospects, st.audiences);
   const done = s.filter((x) => x.status === "done").length;
-  const next = nextStep(tenant, st.data, st.prospects, awaiting);
+  const next = nextStep(tenant, st.data, st.prospects, st.audiences, awaiting);
   const ns = needs(st.data, st.prospects);
-  const NextIcon = next.action.kind === "focus" ? MessageSquare : next.action.kind === "send" ? Sparkles : next.action.kind === "import" ? Users : next.action.kind === "asset" ? Upload : MessageSquare;
+  const NextIcon = next.action.kind === "focus" ? MessageSquare : next.action.kind === "send" ? Sparkles : next.action.kind === "audience" ? Upload : next.action.kind === "launch" ? Rocket : next.action.kind === "asset" ? Upload : MessageSquare;
   return (
     <div className="cx-pin">
       <section className="cx-card cx-plan-hero">
         <span className="cx-label">Growth plan</span>
         <h2>
-          {done === 5 ? (
+          {done === s.length ? (
             <>
               Everything is <span className="cx-serif">running.</span>
             </>
           ) : (
             <>
-              {done} of 5 stages <span className="cx-serif">in place.</span>
+              {done} of {s.length} stages <span className="cx-serif">in place.</span>
             </>
           )}
         </h2>
@@ -210,7 +212,7 @@ export function StrategyView({ st, tenant, onAct, onAsk }: Common) {
     return (
       <div className="cx-pin">
         <section className="cx-card">
-          <Empty icon={<Telescope />} title="Nothing researched yet" action={<button className="cx-btn primary sm" onClick={() => onAct(nextStep(tenant, d, st.prospects).action)}>Start research</button>}>
+          <Empty icon={<Telescope />} title="Nothing researched yet" action={<button className="cx-btn primary sm" onClick={() => onAct(nextStep(tenant, d, st.prospects, st.audiences).action)}>Start research</button>}>
             Your agent reads the site, maps competitors and drafts the ICP, personas and strategy. It all lands here.
           </Empty>
         </section>
@@ -248,7 +250,7 @@ export function StrategyView({ st, tenant, onAct, onAsk }: Common) {
         </Card>
       ) : null}
 
-      <Card sec="audiences" title="Audiences" action={<Refine onClick={() => onAsk("Refine the ICP: ")} />} pad={false}>
+      <Card sec="icp" title="Ideal customer" action={<Refine onClick={() => onAsk("Refine the ICP: ")} />} pad={false}>
         {d.icps.length ? (
           <div style={{ paddingTop: 2 }}>
             {d.icps.map((icp) => {
@@ -301,8 +303,8 @@ export function StrategyView({ st, tenant, onAct, onAsk }: Common) {
             })}
           </div>
         ) : (
-          <Empty icon={<Users />} title="No audience yet">
-            Ask your agent to define the ICP and personas.
+          <Empty icon={<Users />} title="No ICP yet">
+            Ask your agent to define the ideal customer and the personas inside it.
           </Empty>
         )}
       </Card>
@@ -340,6 +342,7 @@ export function StrategyView({ st, tenant, onAct, onAsk }: Common) {
                 </Row>
               ) : null}
             </dl>
+            <StrategyRuns id={s.id} st={st} onAct={onAct} />
           </div>
         </Card>
       ))}
@@ -395,6 +398,31 @@ export function StrategyView({ st, tenant, onAct, onAsk }: Common) {
   );
 }
 
+/** Which audiences a strategy runs on, and the button to launch it on another. */
+function StrategyRuns({ id, st, onAct }: { id: string; st: TenantState; onAct: (a: Action) => void }) {
+  const on = st.audiences.filter((a) => a.launches.some((l) => l.strategy_id === id));
+  return (
+    <div className="cx-runs">
+      <span className="cx-label">Running on</span>
+      <div className="cx-chips" style={{ flex: 1 }}>
+        {on.length ? (
+          on.map((a) => (
+            <button key={a.id} className="cx-chip" onClick={() => onAct({ kind: "launch", strategyId: id, audienceId: a.id })} title="Launch again: only people not yet in outreach are added">
+              <UsersIcon style={{ width: 12, height: 12, marginRight: 5 }} />
+              {a.name}
+            </button>
+          ))
+        ) : (
+          <span className="cx-muted" style={{ fontSize: 12.5 }}>No audience yet</span>
+        )}
+      </div>
+      <button className="cx-btn sm primary" onClick={() => onAct({ kind: "launch", strategyId: id })}>
+        <Rocket /> Launch on an audience
+      </button>
+    </div>
+  );
+}
+
 /* ================================================================== Outreach */
 
 type OutreachProps = Common & { live: boolean; openId: string | null; setOpenId: (id: string | null) => void; toast: (t: string, tone?: "ok" | "bad") => void; onChanged: () => void };
@@ -402,7 +430,8 @@ type OutreachProps = Common & { live: boolean; openId: string | null; setOpenId:
 export function OutreachView({ st, onAct, onAsk, live, openId, setOpenId, toast, onChanged }: OutreachProps) {
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
-  const ps = st.prospects;
+  const [aud, setAud] = useState("");
+  const ps = aud ? st.prospects.filter((p) => p.audience_ids?.includes(aud)) : st.prospects;
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.id, ps.filter((p) => inFilter(p, f.id)).length])) as Record<Filter, number>, [ps]);
   const shown = ps.filter((p) => inFilter(p, filter) && (!q.trim() || `${p.name} ${p.company} ${p.title} ${p.email}`.toLowerCase().includes(q.trim().toLowerCase())));
   const contacted = ps.filter((p) => p.sent > 0).length;
@@ -444,8 +473,8 @@ export function OutreachView({ st, onAct, onAsk, live, openId, setOpenId, toast,
           )}
         </Card>
 
-        <Card sec="prospects" title="Prospects" action={<button className="cx-btn sm line" onClick={() => onAct({ kind: "import" })}><Upload /> Upload CSV</button>} pad={false}>
-          {ps.length ? (
+        <Card sec="prospects" title="Prospects" action={st.audiences.length ? <button className="cx-btn sm line" onClick={() => onAct({ kind: "launch" })}><Rocket /> Launch on an audience</button> : undefined} pad={false}>
+          {st.prospects.length ? (
             <>
               <div className="cx-toolbar" style={{ padding: "10px 16px 10px" }}>
                 <div className="cx-seg" role="tablist" aria-label="Filter prospects">
@@ -456,6 +485,16 @@ export function OutreachView({ st, onAct, onAsk, live, openId, setOpenId, toast,
                     </button>
                   ))}
                 </div>
+                {st.audiences.length ? (
+                  <select className="cx-input cx-select" value={aud} onChange={(e) => setAud(e.target.value)} aria-label="Filter by audience">
+                    <option value="">All audiences</option>
+                    {st.audiences.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
                 <label className="cx-search">
                   <Search />
                   <span className="cx-sr">Search prospects</span>
@@ -488,20 +527,37 @@ export function OutreachView({ st, onAct, onAsk, live, openId, setOpenId, toast,
               </div>
             </>
           ) : (
-            <Empty icon={<Users />} title="No prospects yet" action={<button className="cx-btn primary sm" onClick={() => onAct({ kind: "import" })}><Upload /> Upload a CSV</button>}>
-              Name, company, title and an email or LinkedIn URL. Your agent plans each person before anything is sent.
-            </Empty>
+            st.audiences.length ? (
+              <Empty icon={<Rocket />} title="Nobody in outreach yet" action={<button className="cx-btn primary sm" onClick={() => onAct({ kind: "launch" })}><Rocket /> Launch a strategy</button>}>
+                Your audiences are waiting. Launch a strategy on one and its people enter outreach; your agent plans each person before anything is sent.
+              </Empty>
+            ) : (
+              <Empty icon={<Users />} title="Nobody in outreach yet" action={<button className="cx-btn primary sm" onClick={() => onAct({ kind: "audience" })}><Upload /> Upload an audience</button>}>
+                People come in as an audience: an Excel or CSV you name. Then launch a strategy on it.
+              </Empty>
+            )
           )}
         </Card>
       </div>
-      <AnimatePresence>{openId ? <ProspectPanel key={openId} id={openId} onClose={() => setOpenId(null)} toast={toast} onChanged={onChanged} /> : null}</AnimatePresence>
+      <AnimatePresence>
+        {openId ? (
+          <ProspectPanel
+            key={openId}
+            id={openId}
+            from={st.audiences.filter((a) => st.prospects.find((p) => p.id === openId)?.audience_ids?.includes(a.id)).map((a) => a.name)}
+            onClose={() => setOpenId(null)}
+            toast={toast}
+            onChanged={onChanged}
+          />
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }
 
 const TOUCH_ICON = (t: Touch) => (t.channel === "linkedin" ? <LinkedInGlyph /> : t.channel === "email" ? <Mail /> : t.direction === "event" ? <Check /> : <MessageSquare />);
 
-function ProspectPanel({ id, onClose, toast, onChanged }: { id: string; onClose: () => void; toast: (t: string, tone?: "ok" | "bad") => void; onChanged: () => void }) {
+function ProspectPanel({ id, from, onClose, toast, onChanged }: { id: string; from: string[]; onClose: () => void; toast: (t: string, tone?: "ok" | "bad") => void; onChanged: () => void }) {
   const [d, setD] = useState<ProspectDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<ProspectOp | null>(null);
@@ -609,6 +665,7 @@ function ProspectPanel({ id, onClose, toast, onChanged }: { id: string; onClose:
                 <p style={{ fontSize: 13.5, lineHeight: 1.55 }}>{p.plan ?? "Not planned yet."}</p>
                 <dl className="cx-kv">
                   <Row k="Objective">{p.objective}</Row>
+                  {from.length ? <Row k="From">{from.join(", ")}</Row> : null}
                   {p.next_action_at ? <Row k="Next step">{p.paused ? "Paused" : ago(p.next_action_at)}</Row> : null}
                 </dl>
               </div>
@@ -761,6 +818,7 @@ export function AssetsView({ st, onAct }: Common) {
 export const TAB_META = {
   plan: { label: "Plan", icon: Gauge },
   strategy: { label: "Strategy", icon: Compass },
+  audiences: { label: "Audiences", icon: UsersIcon },
   outreach: { label: "Outreach", icon: Send },
   assets: { label: "Assets", icon: FileText },
 } as const;

@@ -746,19 +746,21 @@ growth."). Earlier versions are in git history.
 | File | What |
 |---|---|
 | `lib/agent/session.ts` (50L, server-only) | **hardcoded** console account (`admin@flightpath.ai` / `Flightpath@2026`), HMAC cookie `fp_console`, `consoleUser()` |
-| `lib/agent/guard.ts` (43L) | `withConsole()` for every `/api/agent/*` handler: 401 without the cookie, backend errors → `{error:{message}}` with their status; 4 MB upload cap |
-| `lib/agent/backend.ts` (133L) | `AgentBackend` interface + `getBackend()`: `HttpBackend` proxy when `GTM_AGENT_URL` is set (Basic auth from `GTM_AGENT_PASSWORD`), else `DemoBackend` |
-| `lib/agent/demo.ts` (878L, import-free) | sample workspace "Ledgerline" (2 ICPs, 4 personas, strategy, 5 asset requests, 14 prospects with touches, metrics, chat history) + the keyword-routed scripted agent + the 3-question interview for new companies + CSV import |
-| `lib/agent/types.ts` (157L) | gtm-agent shapes (tenants, the 8 data tables, prospects, touches, cards) |
-| `lib/agent/steps.ts` (168L, import-free) | tool trace → human steps; `artifactsOf()` → chips with `view` + `section`; plain text → paragraphs/lists |
-| `lib/agent/plan.ts` (175L, import-free) | stages, needs, next step, suggestion chips, `awaitingQuestion`, prospect filters and status labels |
-| `lib/agent/client.ts` (61L) | browser client for `/api/agent/*`; a 401 sends you to `/signin` |
-| `app/api/agent/` | `session` (POST sign-in / DELETE sign-out) · `tenants` · `tenants/[tid]/chat` (`maxDuration` 300) · `tenants/[tid]/state` (data + prospects + cards + rules in one call) · `tenants/[tid]/prospects` (CSV + objective) · `tenants/[tid]/assets` · `prospects/[pid]` · `prospects/[pid]/op` |
-| `app/agent/layout.tsx` · `page.tsx` · `console.css` (545L) | session guard + fonts; renders `Console` with the backend's mode/host; the whole design system, scoped to `.cx` |
+| `lib/agent/guard.ts` (72L) | `withConsole()` for every `/api/agent/*` handler: 401 without the cookie, backend errors → `{error:{message}}` with their status; 4 MB upload cap; `readSheet()` (server-side .xlsx/.csv parse + mapping) |
+| `lib/agent/backend.ts` (209L) | `AgentBackend` interface + `getBackend()`: `HttpBackend` proxy when `GTM_AGENT_URL` is set (Basic auth from `GTM_AGENT_PASSWORD`; audiences in server memory, launch = CSV to gtm-agent's prospect import), else `DemoBackend` |
+| `lib/agent/demo.ts` (import-free) | sample workspace "Ledgerline" (2 ICPs, 4 personas, strategy, 5 asset requests, 14 prospects with touches, metrics, chat history, two audiences: one launched, one waiting with 2 people already in outreach) + the keyword-routed scripted agent (incl. "launch on …" and "which audiences") + the 3-question interview for new companies + `launchIn` |
+| `lib/agent/audiences.ts` (import-free) | audiences: header → field mapping, rows → reachable people (email / LinkedIn `/in/`), within-file merge, preview counts, launch CSV for gtm-agent, `AudienceBook` (per-tenant lists, tagging prospects, launch plan that never re-contacts anyone, launch records), `matchAudience` for chat |
+| `lib/agent/types.ts` (230L) | gtm-agent shapes (tenants, the 8 data tables, prospects, touches, cards) |
+| `lib/agent/steps.ts` (177L, import-free) | tool trace → human steps; `artifactsOf()` → chips with `view` + `section`; plain text → paragraphs/lists |
+| `lib/agent/plan.ts` (import-free) | six stages (Company, Ideal customer, Strategy, Audiences, Assets, Outreach), needs, next step (incl. "Upload an audience" / "Launch on …"), suggestion chips, `awaitingQuestion`, prospect filters and status labels |
+| `lib/agent/client.ts` (86L) | browser client for `/api/agent/*`; a 401 sends you to `/signin` |
+| `app/api/agent/` | `session` (POST sign-in / DELETE sign-out) · `tenants` · `tenants/[tid]/chat` (`maxDuration` 300) · `tenants/[tid]/state` (data + prospects + cards + rules + audiences in one call) · `tenants/[tid]/audiences` (GET list, POST multipart file + name + mapping) · `audiences/preview` (POST, stores nothing) · `audiences/[aid]` (GET, PATCH name, DELETE list only) · `tenants/[tid]/launch` (strategy + audiences + objective; `dry_run` counts) · `tenants/[tid]/assets` · `prospects/[pid]` · `prospects/[pid]/op` |
+| `app/agent/layout.tsx` · `page.tsx` · `console.css` (626L) | session guard + fonts; renders `Console` with the backend's mode/host; the whole design system, scoped to `.cx` |
 | `app/signin/page.tsx` · `components/agent/SignIn.tsx` | dark split sign-in; redirects to `/agent` when already signed in |
-| `components/agent/Console.tsx` (710L) | shell: company sidebar, chat column, panel, modals (new company → auto-sends the research message; prospects CSV; asset upload; settings), toasts, section focus, "/" shortcut |
-| `components/agent/Chat.tsx` (359L) | message, step trace, pending row, empty state, composer with attach menu and chips |
-| `components/agent/Panel.tsx` (766L) | Plan (progress, next step, metrics, needs you, stages) · Strategy · Outreach (stats, rules, filterable list, prospect detail with ops and timeline) · Assets (requests, scored uploads) |
+| `components/agent/Console.tsx` (677L) | shell: company sidebar, chat column, panel, modals (new company → auto-sends the research message; new audience; launch; asset upload; settings), toasts, section focus, "/" shortcut |
+| `components/agent/Chat.tsx` (360L) | message, step trace, pending row, empty state, composer with attach menu and chips |
+| `components/agent/Panel.tsx` | Plan (progress, next step, metrics, needs you, stages) · Strategy (Ideal customer, strategy with "Running on" audiences + Launch) · Outreach (stats, rules, list filterable by status and audience, prospect detail with ops, timeline and source audience) · Assets (requests, scored uploads) |
+| `components/agent/Audiences.tsx` | the Audiences tab (cards with launch state and progress), audience detail (rename, delete list, launches, people with their outreach status), the upload dialog (drop → server preview → name, tally, column mapping, first five) and the Launch dialog (strategy, audiences, objective — prefilled with the last one used with that strategy, `objectiveFor` — and the server's dry-run count) |
 | `components/agent/ui.tsx` (243L) | brand glyph, `Json` (renders free-form jsonb), `Modal`, `DropZone`, toasts, `Empty`, `ago`, `initials` |
 
 ### Marketing (classic) — `components/` + `app/`
@@ -782,8 +784,8 @@ engine starts/stops with that, so a visit that begins on `/` still gets Pip on `
 `engineSteps.test.mjs` (the pure step runner, incl. conditions that watch for a lead acting) —
 `emailFormat.test.mjs` (copy → email HTML, threading subjects, quote stripping) ·
 `dnsRecords.test.mjs` (SPF / DKIM / DMARC reading) —
-`agentSteps` `agentPlan` `agentDemo` (the console's trace reader, plan derivation, and the demo agent: every chip reaches a real intent, interview turns end on their question, `.example` data only) —
-**343 tests**
+`agentSteps` `agentPlan` `agentDemo` `agentAudiences` (the console's trace reader, plan derivation, the demo agent — every chip reaches a real intent, interview turns end on their question, `.example` data only — and audiences: mapping, cleaning, merge, launch never re-contacts anyone) —
+**352 tests**
 `.mjs` files import `.ts` directly via Node type stripping (needs Node ≥ 22.18), so **any module
 under test must have no `@/` or extensionless imports and only erasable TS** (no enums, no
 namespaces, no parameter properties).
@@ -800,7 +802,7 @@ namespaces, no parameter properties).
 | Swap the database | implement `Repository`, return it from `getRepository()`. Nothing else. |
 | Change the schema | edit `lib/db/schema.ts` → `npm run db:generate` → review the SQL → `npm run db:migrate`. Never hand-write a migration or `db:push`. |
 | Make another screen live | copy the Audiences pattern: `api.*` in a `useEffect`, map through `lib/app/adapt.ts`, server-side filters, optimistic writes with rollback |
-| Change the agent console (`/agent`) | chat in `components/agent/Chat.tsx`; the panel views in `Panel.tsx`; what the trace says in `lib/agent/steps.ts`; stages / next step / chips in `lib/agent/plan.ts`; demo answers in `lib/agent/demo.ts`; the live proxy in `lib/agent/backend.ts`; tokens at the top of `app/agent/console.css`. Credentials: `lib/agent/session.ts` |
+| Change the agent console (`/agent`) | chat in `components/agent/Chat.tsx`; the panel views in `Panel.tsx`; audiences, upload and launch in `Audiences.tsx` + `lib/agent/audiences.ts`; what the trace says in `lib/agent/steps.ts`; stages / next step / chips in `lib/agent/plan.ts`; demo answers in `lib/agent/demo.ts`; the live proxy in `lib/agent/backend.ts`; tokens at the top of `app/agent/console.css`. Credentials: `lib/agent/session.ts` |
 | Change the landing page (`/`) | the story's stage titles, timings and drawing in `components/landing/Loop.tsx`; agents in `story.ts` (flip `dev` when one ships); static sections in `Home.tsx`; tokens at the top of `app/landing.css`. Keep one primary action (Book a demo) |
 | Re-theme marketing | `:root` in `app/globals.css` + `@theme inline`. Grep `rgb(` and `pipSvg.ts` for hardcoded brand colours. |
 | Re-theme workspace | the `.ws-root` token block at the top of `app/workspace.css`, and its `@theme inline` mapping right below it. Tokens are **never** on `:root` (that would repaint the marketing pages, which share the document) and components never carry hex — see §5. |
@@ -1085,6 +1087,17 @@ namespaces, no parameter properties).
   and a click answers the question with the wrong text (both pinned in `tests/agentPlan`).
 - **Agent console: intent regexes need plurals.** `\basset\b` does not match "assets"; the demo
   answered "What assets do you still need?" with its help menu until a test sent every chip.
+- **Agent console: live-mode audiences live in server memory** (`globalThis.__fpAudienceBook`):
+  gtm-agent has no audiences table. People who were launched persist in gtm-agent; the lists do not
+  survive a restart. Add an `audiences` table + endpoints to gtm-agent before relying on lists in
+  production.
+- **Agent console: launching must never contact anyone twice.** `AudienceBook.plan` skips anyone who is
+  already a prospect in any state (finished and declined included), and gtm-agent's own import
+  dedupes too. The Launch dialog's number is the server's dry run, not a client sum: two selected
+  audiences can share people.
+- **Agent console: "audience" means a list of people here.** The ICP stage and card are "Ideal
+  customer", and the step reader's section for ICPs/personas is `icp` (it was `audiences` before the
+  Audiences tab existed).
 - **Agent console CSS: never style `.x span` when `.x` has icon tiles.** `.cx-stage span { display:
   block }` also hit the icon tile (a `<span>` with `display: grid`) and threw every check mark into
   the corner. Use `.x > span > span` for the text lines.

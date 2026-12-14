@@ -34,8 +34,8 @@ test("artifacts group a turn's saves and skip failed calls", () => {
     { tool: "add_dashboard_card", args: { title: "Reply rate" } },
   ]);
   assert.deepEqual(a, [
-    { view: "strategy", label: "2 ICPs", section: "audiences" },
-    { view: "strategy", label: "3 personas", section: "audiences" },
+    { view: "strategy", label: "2 ICPs", section: "icp" },
+    { view: "strategy", label: "3 personas", section: "icp" },
     { view: "strategy", label: "Strategy updated", section: "strategy" },
     { view: "plan", label: "1 new metric", section: "metrics" },
   ]);
