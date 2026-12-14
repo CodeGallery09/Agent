@@ -6,7 +6,7 @@ import "./landing.css";
 import { Nav } from "@/components/landing/Nav";
 import { Loop } from "@/components/landing/Loop";
 import { Reveal } from "@/components/landing/Reveal";
-import { Agents, FinalCta, Footer, Header, Trust } from "@/components/landing/Home";
+import { Agents, FinalCta, Footer, Header, HowItWorks, Trust } from "@/components/landing/Home";
 
 export const metadata: Metadata = {
   title: "Flightpath — Your AI growth engineer",
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     "You set the strategy; Flightpath runs the growth. It plans the next move for every person, executes it across LinkedIn and email, and learns from every reply.",
 };
 
-/** The landing page: header → one scroll-driven canvas story (Brief → Plan → Execute → Improve) →
+/** The landing page: hero with a product preview → how it works (three steps) → one scroll-driven canvas story (Brief → Plan → Execute → Improve) →
  *  the agents → trust → one closing action. Its own stylesheet (`landing.css`, scoped to `.lp`);
  *  the previous glass landing page lives at `/classic`. */
 export default function Home() {
@@ -23,6 +23,7 @@ export default function Home() {
       <Nav />
       <main id="main">
         <Header />
+        <HowItWorks />
         <Loop />
         <Agents />
         <Trust />

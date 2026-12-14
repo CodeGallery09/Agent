@@ -724,23 +724,22 @@ and is import-free at runtime, so `tests/adapt.test.mjs` pins every channel and 
 `LISTS` — used only by `MemoryRepository` for demo mode and by the tests that pin their figures.)
 
 ### Landing page — `app/page.tsx` + `app/landing.css` + `components/landing/`
-The `/` route, in the design language of a reference the user supplied ("The Loop"): near-black,
-one continuous scroll story, one action. Header → **the loop** (one sticky, scroll-driven 2D
-canvas: Brief → Plan → Execute → Improve) → the five agents → a four-column trust strip → one
-closing CTA → a slim footer. **One primary action everywhere: Book a demo** (nav, header, the
-loop's chapter pill, closing section); the founders' Calendly is a quiet text link under the last
-button. Positioning: an AI growth engineer ("You set the strategy. It runs the growth."). Earlier
-versions (shader hero, pinned GSAP story, signal mesh, FAQ…) were replaced at the user's request
-("no unnecessary, clear story, clear CTA") — they are in git history (commit 3ba4106).
+The `/` route, in the "Loop" design language of a reference the user supplied, **in black and white
+only** (no accent colour; touch types are shapes). Hero (headline + product preview of a growth plan,
+demo data) → How it works (white chapter, three sorted steps with CSS animations) → **the loop**
+(one sticky, scroll-driven 2D canvas: Brief → Plan → Execute → Improve) → the five agents → trust
+strip → closing CTA (white) → footer. **One primary action everywhere: Book a demo**; the founders'
+Calendly is a quiet text link. Positioning: an AI growth engineer ("You set the strategy. It runs the
+growth."). Earlier versions are in git history.
 
 | File | What |
 |---|---|
-| `app/page.tsx` (35L) | fonts + `landing.css`; Nav → Header → Loop → Agents → Trust → FinalCta → Footer inside `<div class="lp">` |
-| `app/landing.css` (192L) | every token and rule, scoped to `.lp`; `.js`-gated reveal; reduced-motion block |
-| `components/landing/Loop.tsx` (734L, client) | the canvas story: strands converge into "Your strategy" → the engine hub spokes out to five agents that type live decisions → ~760 touches fan out, cluster by channel, sort into Mon–Fri rows → collapse into a reply-rate line that rises (labelled Illustrative, no numbers). Progress is read from the 760vh section and eased each frame; DOM overlays carry the stage titles, legend, hover card (says Demo data) and the chapter pill |
-| `components/landing/story.ts` (46L) | `CATS` and `AGENTS` (name, role, colour, `dev` flag, example decisions), shared by the canvas and the agents grid |
-| `components/landing/Home.tsx` (139L) | server sections: `Header`, `Agents` (Live / In development chip per agent), `Trust`, `FinalCta` (`#founders`), `Footer` |
-| `components/landing/Nav.tsx` (31L) · `Reveal.tsx` (30L) · `Mark.tsx` | logo + one CTA; IntersectionObserver fade-up for `[data-reveal]`; lime logo mark |
+| `app/page.tsx` | fonts + `landing.css`; Nav → Header → HowItWorks → Loop → Agents → Trust → FinalCta → Footer inside `<div class="lp">` |
+| `app/landing.css` | every token and rule, scoped to `.lp`; black/white tokens (`--paper*` for the white chapters); `.lp-sh-*` shapes; `.js`-gated reveal and CSS animations started by `.is-in`; reduced-motion block |
+| `components/landing/Loop.tsx` (client) | the canvas story. Brief is a funnel: labelled sources (`BRIEF`) fan strands that converge on a "Your strategy" card, with particles flowing; the card hands off to the engine hub, which spokes out to five agents typing decisions → touches fan out as shapes, cluster, sort into Mon–Fri rows → collapse into a reply-rate line (Illustrative, no numbers). Progress is read from the 760vh section and eased each frame; DOM overlays carry titles, legend, hover card (Demo data) and chapter pill |
+| `components/landing/story.ts` | `CATS` and `AGENTS` (name, role, `dev` flag, example decisions), shared by the canvas and the agents grid |
+| `components/landing/Home.tsx` | server sections: `Header` (with the product preview), `HowItWorks`, `Agents` (Live / In development), `Trust`, `FinalCta` (`#founders`), `Footer` |
+| `components/landing/Nav.tsx` · `Reveal.tsx` · `Mark.tsx` | logo + How it works / The loop / Agents + one CTA; IntersectionObserver that adds `.is-in` to `[data-reveal]`; white logo mark |
 
 ### Marketing (classic) — `components/` + `app/`
 The previous landing page now renders at **`/classic`** (`app/classic/page.tsx`); `/book-demo`,

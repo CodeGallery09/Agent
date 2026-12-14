@@ -17,7 +17,7 @@ import { AGENTS, CATS } from "./story";
 
 type Pt = [number, number];
 type Line = { pts: Pt[]; a: number };
-type Group = { label: string; lx: number; ly: number; dots: { x: number; y: number; a: number }[] };
+type Group = { label: string; n: string; lx: number; ly: number; items: { t: string; x: number; y: number }[] };
 type Agent = (typeof AGENTS)[number] & { x: number; y: number; di: number; fire: number; typed: number };
 type Part = {
   c: number; d: number; o: number; star: Pt; cl: Pt; row: Pt; ln: Pt; s: number; tw: number; ts: number;
@@ -34,14 +34,19 @@ const OUT = [
 ];
 // which agent "fires" each touch category: LinkedIn, Email ← Writer · Call tasks ← Scheduler · Replies, Meetings ← Inbox
 const ORIGIN = [2, 2, 3, 4, 4];
+/** Black and white only. Touch types are told apart by shape (see `mark`), not colour. */
 const PAL = {
-  ink: "244,239,230",
-  cats: ["110,165,240", "239,178,60", "80,205,155", "150,140,255", "242,118,85"],
-  warm: "242,128,80",
-  cool: "120,150,255",
-  neon: "214,255,61",
-  amber: "255,181,71",
+  ink: "250,250,250",
+  cats: ["255,255,255", "228,228,228", "196,196,196", "238,238,238", "255,255,255"],
+  hi: "255,255,255",
+  dim: "160,160,160",
 };
+/** The Brief stage's inputs: three sources, each listed by what it carries. */
+const BRIEF = [
+  { label: "Your brief", items: ["Positioning", "Ideal customer", "Goals"] },
+  { label: "Audiences", items: ["CSV uploads", "Segments"] },
+  { label: "Live signals", items: ["Profiles", "Hiring", "Replies"] },
+];
 const SANS = '"Schibsted Grotesk Variable", system-ui, sans-serif';
 const MONO = '"Martian Mono Variable", ui-monospace, monospace';
 
@@ -104,7 +109,7 @@ export function Loop() {
 
     let W = 0, H = 0, mobile = false;
     let groups: Group[] = [], lines: Line[] = [], parts: Part[] = [], agents: Agent[] = [], spokes: Pt[][] = [];
-    let agentB = { x: 0, y: 0 }, hub = { x: 0, y: 0 };
+    let agentB = { x: 0, y: 0 }, hub = { x: 0, y: 0 }, card = { x: 0, y: 0, w: 0, h: 0 };
     let rowsY: number[] = [], rowX0 = 0, rowX1 = 0, lineY = 0, lineX0 = 0, lineX1 = 0, markX = 0, tipX = 0, tipY = 0;
 
     const cubicPts = (x0: number, y0: number, c1x: number, c1y: number, c2x: number, c2y: number, x1: number, y1: number, n: number) => {
@@ -125,39 +130,47 @@ export function Loop() {
       cv.height = Math.round(H * DPR);
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       seed = 7;
-      agentB = mobile ? { x: W * 0.84, y: H * 0.68 } : { x: W * 0.8, y: H * 0.69 };
+      agentB = mobile ? { x: W * 0.8, y: H * 0.64 } : { x: W * 0.78, y: H * 0.66 };
 
-      // Strands: one curve family for every group, so all bundles read as one funnel.
+      // The funnel: every input is a labelled source whose strands fan out, then gather into one
+      // ribbon that enters the Strategy card's left edge.
       groups = [];
       lines = [];
       const sm = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
-      const CX = mobile ? [0.07, 0.15, 0.23] : [0.06, 0.1, 0.14];
-      const CA = [1, 0.5, 0.24];
-      const GS = mobile
-        ? [{ label: "Your brief", cy: 0.5, h: 0.085, n: [10, 7, 5] }, { label: "Audiences", cy: 0.68, h: 0.04, n: [6, 4, 3] }, { label: "Live signals", cy: 0.86, h: 0.085, n: [10, 7, 5] }]
-        : [{ label: "Your brief", cy: 0.52, h: 0.1, n: [12, 9, 6] }, { label: "Audiences", cy: 0.69, h: 0.05, n: [8, 5, 3] }, { label: "Live signals", cy: 0.86, h: 0.1, n: [12, 9, 6] }];
-      const X0 = CX[0] * W, AX = agentB.x, XB = W * (mobile ? 0.44 : 0.36);
-      GS.forEach((G) => {
-        const gy = G.cy * H;
-        const dots: Group["dots"] = [];
-        G.n.forEach((n, ci) => {
-          const hh = G.h * H * (1 - ci * 0.22);
-          for (let k = 0; k < n; k++) dots.push({ x: CX[ci] * W, y: gy - hh / 2 + (n > 1 ? k / (n - 1) : 0.5) * hh - ci * H * 0.012, a: CA[ci] });
+      const cw = mobile ? 124 : 224, ch = mobile ? 54 : 68;
+      card = { x: agentB.x - cw / 2, y: agentB.y - ch / 2, w: cw, h: ch };
+      const lx = W * 0.06;
+      let y = H * (mobile ? 0.44 : 0.47);
+      const rowH = H * (mobile ? 0.03 : 0.032), gap = H * (mobile ? 0.022 : 0.026);
+      ctx.font = `${mobile ? 8.5 : 10}px ${MONO}`;
+      const starts: { sx: number; sy: number }[] = [];
+      BRIEF.forEach((G, gi) => {
+        const ly = y;
+        y += rowH * 1.05;
+        const items = G.items.map((t) => {
+          const it = { t: t.toUpperCase(), x: lx + (mobile ? 12 : 16), y };
+          y += rowH;
+          return it;
         });
-        const sorted = [...dots].sort((p, q) => p.y - q.y), N = sorted.length;
-        sorted.forEach((d, r) => {
-          const ribbon = (r - (N - 1) / 2) * (mobile ? 0.9 : 1.25);
-          const pts: Pt[] = [], steps = 72;
+        y += gap;
+        groups.push({ label: G.label, n: `0${gi + 1}`, lx, ly, items });
+        items.forEach((it) => starts.push({ sx: it.x + ctx.measureText(it.t).width + (mobile ? 8 : 14), sy: it.y - 3.5 }));
+      });
+      const K = mobile ? 3 : 5, NS = starts.length * K;
+      let r = 0;
+      starts.forEach((st) => {
+        for (let k = 0; k < K; k++) {
+          const fan = (k - (K - 1) / 2) * (mobile ? 2.4 : 3.6);
+          const ribbon = (r++ - (NS - 1) / 2) * (mobile ? 0.55 : 0.5);
+          const pts: Pt[] = [], steps = 64, X1 = card.x;
           for (let i = 0; i <= steps; i++) {
-            const x = d.x + (AX - d.x) * (i / steps);
-            const u = clamp((x - X0) / (AX - X0)), ub = clamp((x - d.x) / (XB - d.x));
-            const B = sm(ub), S = sm(clamp((u - 0.18) / 0.82));
-            const strand = (d.y - gy - ribbon) * (1 - B) + ribbon * (1 - S);
-            pts.push([x, agentB.y + (gy - agentB.y) * (1 - S) + strand]);
+            const u = i / steps, x = st.sx + (X1 - st.sx) * u;
+            const S = sm(clamp((u - 0.04) / 0.96));
+            const F = Math.sin(Math.PI * sm(clamp(u / 0.55)));
+            pts.push([x, st.sy + (agentB.y + ribbon - st.sy) * S + fan * F * (1 - S) * 2.2]);
           }
-          lines.push({ pts, a: 0.05 + 0.17 * d.a });
-        });
-        groups.push({ label: G.label, lx: CX[0] * W, ly: gy - (G.h * H) / 2 - H * 0.045, dots });
+          lines.push({ pts, a: k === (K - 1) / 2 ? 0.34 : 0.14 });
+        }
       });
 
       // Engine hub + agents
@@ -259,6 +272,38 @@ export function Loop() {
       ctx.arcTo(x, y, x + w, y, r);
       ctx.closePath();
     };
+    /** One shape per touch type: square LinkedIn, circle Email, diamond Call task, ring Reply, plus Meeting. */
+    const mark = (x: number, y: number, s: number, c: number) => {
+      switch (c) {
+        case 0:
+          ctx.fillRect(x - s / 2, y - s / 2, s, s);
+          break;
+        case 1:
+          ctx.beginPath();
+          ctx.arc(x, y, s * 0.58, 0, 6.283);
+          ctx.fill();
+          break;
+        case 2:
+          ctx.beginPath();
+          ctx.moveTo(x, y - s * 0.72);
+          ctx.lineTo(x + s * 0.72, y);
+          ctx.lineTo(x, y + s * 0.72);
+          ctx.lineTo(x - s * 0.72, y);
+          ctx.closePath();
+          ctx.fill();
+          break;
+        case 3:
+          ctx.strokeStyle = ctx.fillStyle;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(x, y, s * 0.7, 0, 6.283);
+          ctx.stroke();
+          break;
+        default:
+          ctx.fillRect(x - s * 0.75, y - 0.6, s * 1.5, 1.2);
+          ctx.fillRect(x - 0.6, y - s * 0.75, 1.2, s * 1.5);
+      }
+    };
     const fitText = (txt: string, maxW: number) => {
       if (ctx.measureText(txt).width <= maxW) return txt;
       let t = txt;
@@ -287,9 +332,9 @@ export function Loop() {
           ctx.stroke();
         }
         if (!reduce && buildA > 0 && grow > 0.98) {
-          if (t - lastSpawn > 140 && pulses.length < 16) {
+          if (t - lastSpawn > 90 && pulses.length < 28) {
             lastSpawn = t;
-            pulses.push({ li: Math.floor(Math.random() * lines.length), t0: t, dur: 2200 + Math.random() * 1600 });
+            pulses.push({ li: Math.floor(Math.random() * lines.length), t0: t, dur: 1800 + Math.random() * 1400 });
           }
           ctx.lineWidth = 1.4;
           for (let k = pulses.length - 1; k >= 0; k--) {
@@ -308,20 +353,29 @@ export function Loop() {
             ctx.moveTo(pts[tail][0], pts[tail][1]);
             for (let i = tail + 1; i <= h; i++) ctx.lineTo(pts[i][0], pts[i][1]);
             ctx.stroke();
+            ctx.fillStyle = rgba(PAL.hi, 0.95 * buildA);
+            ctx.fillRect(pts[h][0] - 1.3, pts[h][1] - 1.3, 2.6, 2.6);
           }
         }
         ctx.globalCompositeOperation = "source-over";
       }
       if (buildA > 0 && grow > 0) {
         const da = buildA * ss(0, 0.5, grow);
-        ctx.font = `${mobile ? 12 : 14}px ${SANS}`;
         for (const G of groups) {
-          ctx.fillStyle = rgba(ink, 0.78 * da);
-          ctx.fillText(G.label, G.lx, G.ly);
-          for (const d of G.dots) {
-            ctx.fillStyle = rgba(ink, d.a * 0.95 * da);
-            ctx.fillRect(d.x - 1.4, d.y - 1.4, 2.8, 2.8);
-          }
+          ctx.font = `500 ${mobile ? 8.5 : 9.5}px ${MONO}`;
+          ctx.fillStyle = rgba(ink, 0.4 * da);
+          ctx.fillText(G.n, G.lx, G.ly);
+          ctx.font = `500 ${mobile ? 12.5 : 15}px ${SANS}`;
+          ctx.fillStyle = rgba(ink, 0.92 * da);
+          ctx.fillText(G.label, G.lx + (mobile ? 20 : 28), G.ly);
+          ctx.font = `${mobile ? 8.5 : 10}px ${MONO}`;
+          G.items.forEach((it, i) => {
+            const on = reduce ? 1 : 0.55 + 0.45 * Math.max(0, Math.sin(t / 700 + i * 1.3 + G.ly));
+            ctx.fillStyle = rgba(ink, 0.3 * da);
+            ctx.fillRect(G.lx + 1, it.y - 7, 1, 9);
+            ctx.fillStyle = rgba(ink, (0.5 + 0.25 * on) * da);
+            ctx.fillText(it.t, it.x, it.y);
+          });
         }
       }
 
@@ -402,7 +456,7 @@ export function Loop() {
           if (A.dev) {
             const w = ctx.measureText(A.n).width;
             ctx.font = `600 ${mobile ? 8 : 9}px ${MONO}`;
-            ctx.fillStyle = rgba(PAL.amber, 0.9 * pop);
+            ctx.fillStyle = rgba(PAL.dim, 0.9 * pop);
             ctx.fillText("IN DEVELOPMENT", A.x + tx + w + 10, A.y - (mobile ? 6 : 8));
           }
           ctx.font = `${fs[1]}px ${MONO}`;
@@ -424,32 +478,53 @@ export function Loop() {
         ctx.textAlign = "left";
       }
 
-      // hub / strategy point
+      // hub / strategy card
       if (hubA > 0) {
-        const pulse = reduce ? 0 : (Math.sin(t / 420) + 1) / 2;
-        const ng = ctx.createRadialGradient(ax, ay, 0, ax, ay, 34 + pulse * 8);
-        ng.addColorStop(0, rgba(PAL.neon, 0.45 * hubA));
-        ng.addColorStop(1, rgba(PAL.neon, 0));
-        ctx.fillStyle = ng;
-        ctx.beginPath();
-        ctx.arc(ax, ay, 34 + pulse * 8, 0, 6.283);
-        ctx.fill();
-        ctx.save();
-        ctx.shadowColor = rgba(PAL.neon, 0.9);
-        ctx.shadowBlur = 14;
-        ctx.fillStyle = rgba(PAL.neon, hubA);
-        roundRect(ax - 7, ay - 7, 14, 14, 3.5);
-        ctx.fill();
-        ctx.restore();
         const la = hubA * (1 - ss(0.18, 0.21, q));
+        const pulse = reduce ? 0 : (Math.sin(t / 420) + 1) / 2;
+        const sq = hubA * (1 - la);
+        if (sq > 0) {
+          const ng = ctx.createRadialGradient(ax, ay, 0, ax, ay, 34 + pulse * 8);
+          ng.addColorStop(0, rgba(PAL.hi, 0.22 * sq));
+          ng.addColorStop(1, rgba(PAL.hi, 0));
+          ctx.fillStyle = ng;
+          ctx.beginPath();
+          ctx.arc(ax, ay, 34 + pulse * 8, 0, 6.283);
+          ctx.fill();
+          ctx.save();
+          ctx.shadowColor = rgba(PAL.hi, 0.8);
+          ctx.shadowBlur = 14;
+          ctx.fillStyle = rgba(PAL.hi, sq);
+          roundRect(ax - 7, ay - 7, 14, 14, 3.5);
+          ctx.fill();
+          ctx.restore();
+        }
         if (la > 0) {
-          ctx.font = `${mobile ? 13 : 15}px ${SANS}`;
-          ctx.fillStyle = rgba(ink, 0.85 * la);
-          if (mobile) {
-            ctx.textAlign = "center";
-            ctx.fillText("Your strategy", ax, ay + 32);
-            ctx.textAlign = "left";
-          } else ctx.fillText("Your strategy", ax + 22, ay + 5);
+          const c = card, sh = (1 - la) * 10;
+          ctx.save();
+          ctx.globalAlpha = la;
+          ctx.shadowColor = rgba(PAL.hi, 0.18 + 0.1 * pulse);
+          ctx.shadowBlur = 36;
+          ctx.fillStyle = "rgba(10,10,10,0.97)";
+          roundRect(c.x, c.y + sh, c.w, c.h, 12);
+          ctx.fill();
+          ctx.restore();
+          ctx.save();
+          ctx.globalAlpha = la;
+          ctx.strokeStyle = rgba(PAL.hi, 0.55);
+          ctx.lineWidth = 1;
+          roundRect(c.x + 0.5, c.y + sh + 0.5, c.w - 1, c.h - 1, 12);
+          ctx.stroke();
+          const px = c.x + (mobile ? 12 : 18);
+          ctx.font = `500 ${mobile ? 8 : 9}px ${MONO}`;
+          ctx.fillStyle = rgba(ink, 0.5);
+          ctx.fillText("YOUR STRATEGY", px, c.y + sh + (mobile ? 19 : 24));
+          ctx.font = `500 ${mobile ? 12 : 15}px ${SANS}`;
+          ctx.fillStyle = rgba(ink, 0.96);
+          ctx.fillText(mobile ? "Fintech CFOs" : "Fintech CFOs · Q3 pipeline", px, c.y + sh + (mobile ? 38 : 47));
+          ctx.fillStyle = rgba(PAL.hi, 0.5 + 0.5 * pulse);
+          ctx.fillRect(c.x + c.w - (mobile ? 16 : 22), c.y + sh + (mobile ? 13 : 18), 6, 6);
+          ctx.restore();
         }
       }
 
@@ -486,7 +561,7 @@ export function Loop() {
           P.y = y;
           P.a = a;
           if (a <= 0.01) continue;
-          const col = PAL.cats[P.c], s = lerp(P.s, 2.1, rw);
+          const col = PAL.cats[P.c], s = lerp(P.s + 0.6, 3.4, rw);
           if (P.bright && restLoose > 0.2) {
             ctx.fillStyle = rgba(col, 0.16 * a * restLoose);
             ctx.beginPath();
@@ -494,7 +569,7 @@ export function Loop() {
             ctx.fill();
           }
           ctx.fillStyle = rgba(col, Math.min(1, a));
-          ctx.fillRect(x - s / 2, y - s / 2, s, s);
+          mark(x, y, s, P.c);
           if (mouse && q > 0.5 && q < 0.78 && a > 0.4) {
             const dd = (x - mouse.x) ** 2 + (y - mouse.y) ** 2;
             if (dd < best && dd < 196) {
@@ -529,7 +604,7 @@ export function Loop() {
         const h: Part = hovered;
         dlName.textContent = h.name;
         dlKind.textContent = `${CATS[h.c]} · ${AGENTS[h.o].n}`;
-        dlSw.style.background = `rgb(${PAL.cats[h.c]})`;
+        dlSw.className = `lp-sh lp-sh-${h.c}`;
         dlOut.textContent = h.out;
         const left = h.x > W - 240;
         dl.style.left = `${h.x}px`;
@@ -583,16 +658,16 @@ export function Loop() {
           const pt = (u: number): Pt => [lerp(markX, tipX, u), lineY - (lineY - tipY) * Math.pow(u, 2.4)];
           const end = pt(upto / steps);
           const gr = ctx.createRadialGradient(end[0], end[1], 0, end[0], end[1], Math.min(W, H) * 0.32);
-          gr.addColorStop(0, rgba(PAL.warm, 0.22 * cg));
-          gr.addColorStop(1, rgba(PAL.warm, 0));
+          gr.addColorStop(0, rgba(PAL.hi, 0.07 * cg));
+          gr.addColorStop(1, rgba(PAL.hi, 0));
           ctx.fillStyle = gr;
           ctx.fillRect(0, 0, W, H);
           const lg = ctx.createLinearGradient(markX, lineY, tipX, tipY);
           lg.addColorStop(0, rgba(ink, 0.5));
-          lg.addColorStop(0.35, rgba(PAL.warm, 0.95));
-          lg.addColorStop(1, rgba(PAL.cool, 1));
+          lg.addColorStop(0.35, rgba(PAL.hi, 0.75));
+          lg.addColorStop(1, rgba(PAL.hi, 1));
           ctx.save();
-          ctx.shadowColor = rgba(PAL.warm, 0.9);
+          ctx.shadowColor = rgba(PAL.hi, 0.6);
           ctx.shadowBlur = 16;
           ctx.strokeStyle = lg;
           ctx.lineWidth = 2;
@@ -613,9 +688,9 @@ export function Loop() {
             }
           });
           ctx.save();
-          ctx.shadowColor = rgba(PAL.neon, 1);
+          ctx.shadowColor = rgba(PAL.hi, 1);
           ctx.shadowBlur = 18;
-          ctx.fillStyle = rgba(PAL.neon, 1);
+          ctx.fillStyle = rgba(PAL.hi, 1);
           roundRect(end[0] - 5, end[1] - 5, 10, 10, 2.5);
           ctx.fill();
           ctx.restore();
@@ -677,7 +752,7 @@ export function Loop() {
         <div className="lp-key" data-key>
           {CATS.map((c, i) => (
             <span key={c}>
-              <i style={{ background: `rgb(${PAL.cats[i]})` }} />
+              <i className={`lp-sh lp-sh-${i}`} />
               {c}
             </span>
           ))}
