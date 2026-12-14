@@ -725,22 +725,15 @@ and is import-free at runtime, so `tests/adapt.test.mjs` pins every channel and 
 `LISTS` — used only by `MemoryRepository` for demo mode and by the tests that pin their figures.)
 
 ### Landing page — `app/page.tsx` + `app/landing.css` + `components/landing/`
-The `/` route, in the "Loop" design language of a reference the user supplied, **in black and white
-only** (no accent colour; touch types are shapes). Hero (headline + product preview of a growth plan,
-demo data) → How it works (white chapter, three sorted steps with CSS animations) → **the loop**
-(one sticky, scroll-driven 2D canvas: Brief → Plan → Execute → Improve) → the five agents → trust
-strip → closing CTA (white) → footer. **One primary action everywhere: Book a demo**; the founders'
-Calendly is a quiet text link. Positioning: an AI growth engineer ("You set the strategy. It runs the
-growth."). Earlier versions are in git history.
-
+Short by request (≈2.4 desktop screens): no scroll-driven sections, little copy, one action.
 | File | What |
 |---|---|
-| `app/page.tsx` | fonts + `landing.css`; Nav → Header → HowItWorks → Loop → Agents → Trust → FinalCta → Footer inside `<div class="lp">` |
-| `app/landing.css` | every token and rule, scoped to `.lp`; black/white tokens (`--paper*` for the white chapters); `.lp-sh-*` shapes; `.js`-gated reveal and CSS animations started by `.is-in`; reduced-motion block |
-| `components/landing/Loop.tsx` (client) | the canvas story. Brief is a funnel: labelled sources (`BRIEF`) fan strands that converge on a "Your strategy" card, with particles flowing; the card hands off to the engine hub, which spokes out to five agents typing decisions → touches fan out as shapes, cluster, sort into Mon–Fri rows → collapse into a reply-rate line (Illustrative, no numbers). Progress is read from the 760vh section and eased each frame; DOM overlays carry titles, legend, hover card (Demo data) and chapter pill |
-| `components/landing/story.ts` | `CATS` and `AGENTS` (name, role, `dev` flag, example decisions), shared by the canvas and the agents grid |
-| `components/landing/Home.tsx` | server sections: `Header` (with the product preview), `HowItWorks`, `Agents` (Live / In development), `Trust`, `FinalCta` (`#founders`), `Footer` |
-| `components/landing/Nav.tsx` · `Reveal.tsx` · `Mark.tsx` | logo + How it works / The loop / Agents + one CTA; IntersectionObserver that adds `.is-in` to `[data-reveal]`; white logo mark |
+| `app/page.tsx` | fonts + `landing.css`; Nav → Header (with the agent flow) → Agents → Trust → FinalCta → Footer inside `<div class="lp">` |
+| `app/landing.css` | every token and rule, scoped to `.lp`; black/white tokens; `.lp-sh-*` shapes; the flow (`.lp-flow`, `.lp-fl-*`, `.v-*`: steps reveal staggered by `--i` when their step runs, leave at once on a restart; one step at a time below 980px at a fixed height); `.js`-gated reveal; reduced-motion block |
+| `components/landing/AgentFlow.tsx` (client) | the hero visual: a typed goal, then Strategy → Outreach → Personalised → Scheduled → Learning (v1→v2 per persona × touchpoint). Time-driven phases (0 idle · 1 typing · 2 sent · 3–7 steps · 8 running), plays while in view, loops; server HTML / reduced motion = finished state. Demo data, ◌ = in development |
+| `components/landing/story.ts` | `AGENTS` (name, role, `dev`) for the agents tiles |
+| `components/landing/Home.tsx` | `Header` (headline, one-line lede, CTA, `#how` flow), `Agents` (`#agents`), `Trust`, `FinalCta` (`#founders`), `Footer` |
+| `components/landing/Nav.tsx` · `Reveal.tsx` · `Mark.tsx` | logo + How it works / Agents + Sign in + one CTA (Sign in hides under 480px); IntersectionObserver that adds `.is-in` to `[data-reveal]`; white logo mark |
 
 ### Agent console — `/agent` + `/signin` (chat-first UI for github.com/hatimanees/gtm-agent)
 | File | What |
@@ -766,7 +759,7 @@ growth."). Earlier versions are in git history.
 ### Marketing (classic) — `components/` + `app/`
 The previous landing page now renders at **`/classic`** (`app/classic/page.tsx`); `/book-demo`,
 `/login` and `/signup` still use this system. `lib/site.ts` `NAV_LINKS` point at the new `/`
-anchors (`#loop`, `#agents`, `#founders`).
+anchors (`#how`, `#agents`, `#founders`).
 `Hero.tsx` (321L, pinned scroll-driven card merge) · `Journey.tsx` (383L) ·
 `WorkflowLibrary.tsx` (440L) · `UntangleFlow.tsx` (212L, rAF-driven untangle) ·
 `WhyFlightpath.tsx` · `FounderBooker.tsx` (468L, preferred-time request, **not** availability) ·
@@ -803,7 +796,7 @@ namespaces, no parameter properties).
 | Change the schema | edit `lib/db/schema.ts` → `npm run db:generate` → review the SQL → `npm run db:migrate`. Never hand-write a migration or `db:push`. |
 | Make another screen live | copy the Audiences pattern: `api.*` in a `useEffect`, map through `lib/app/adapt.ts`, server-side filters, optimistic writes with rollback |
 | Change the agent console (`/agent`) | chat in `components/agent/Chat.tsx`; the panel views in `Panel.tsx`; audiences, upload and launch in `Audiences.tsx` + `lib/agent/audiences.ts`; what the trace says in `lib/agent/steps.ts`; stages / next step / chips in `lib/agent/plan.ts`; demo answers in `lib/agent/demo.ts`; the live proxy in `lib/agent/backend.ts`; tokens at the top of `app/agent/console.css`. Credentials: `lib/agent/session.ts` |
-| Change the landing page (`/`) | the story's stage titles, timings and drawing in `components/landing/Loop.tsx`; agents in `story.ts` (flip `dev` when one ships); static sections in `Home.tsx`; tokens at the top of `app/landing.css`. Keep one primary action (Book a demo) |
+| Change the landing page (`/`) | the flow's goal, steps, timings and visuals in `components/landing/AgentFlow.tsx` (flip a step's `dev` when it ships); agents in `story.ts`; sections in `Home.tsx`; tokens at the top of `app/landing.css`. Keep it short and keep one primary action (Book a demo) |
 | Re-theme marketing | `:root` in `app/globals.css` + `@theme inline`. Grep `rgb(` and `pipSvg.ts` for hardcoded brand colours. |
 | Re-theme workspace | the `.ws-root` token block at the top of `app/workspace.css`, and its `@theme inline` mapping right below it. Tokens are **never** on `:root` (that would repaint the marketing pages, which share the document) and components never carry hex — see §5. |
 | Add a glass surface (marketing only) | selector list in `globals.css`'s glass-skin block **AND** `SiteGlass.tsx`'s lens/specular lists. Miss one → renders flat. The workspace has no glass surfaces any more — see §5. |
@@ -845,11 +838,10 @@ namespaces, no parameter properties).
   unscoped landing rule would leak into `/book-demo`.
 - Element resets inside `.lp` must use `:where(.lp) a` — `.lp a` (0,1,1) beat `.lp-cta`'s colour
   and made every button label invisible.
-- `Loop.tsx` reads progress from the section's own rect every frame, so it needs native scrolling —
-  no smooth-scroll library (Lenis was removed with GSAP). The chapter pill uses `window.scrollTo`.
-- Canvas text uses the `@fontsource` family names (`"Schibsted Grotesk Variable"`, `"Martian Mono
-  Variable"`); `layout()` reruns on `document.fonts.ready`, or the first frames measure fallback widths.
-- Headless Chromium is slow at full-canvas compositing; record walkthroughs from `next start`, not dev.
+- The landing's agent flow must restart clean: its step content fades in staggered by `--i` only
+  while a step runs, and leaves with no delay. With the stagger on the way out too, the last
+  steps' dots and v2 cells were still visible when the next loop began.
+- Record walkthroughs from `next start`, not dev.
 
 **Build/dev**
 - **Never `npm run build` while `next dev` runs.** Both write `.next/`; it corrupts the cache

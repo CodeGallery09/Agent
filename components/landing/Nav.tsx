@@ -7,11 +7,10 @@ import { Mark } from "./Mark";
 
 const LINKS = [
   { label: "How it works", href: "#how" },
-  { label: "The loop", href: "#loop" },
   { label: "Agents", href: "#agents" },
 ];
 
-/** Logo, three anchors and one action. Transparent at the top, a blurred bar once the page scrolls. */
+/** Logo, two anchors, Sign in and one action. Transparent at the top, a blurred bar once the page scrolls. */
 export function Nav() {
   const [scrolled, setScrolled] = useState(false);
 
