@@ -9,11 +9,10 @@ export const DEMO_HREF = "/book-demo";
 export const FOUNDER_CALENDLY_URL = "https://calendly.com/founders0910/30min";
 
 /** The glass Navbar on /book-demo, /login, /signup and /classic. These point at the new landing
- *  page's anchors (components/landing/links.ts); `/classic` keeps its own section ids. */
+ *  page's anchors (#loop, #agents, #founders); `/classic` keeps its own section ids. */
 export const NAV_LINKS = [
-  { label: "Product", href: "/#engine" },
-  { label: "Intelligence", href: "/#intelligence" },
-  { label: "FAQ", href: "/#faq" },
+  { label: "How it works", href: "/#loop" },
+  { label: "Agents", href: "/#agents" },
   { label: "Talk to founders", href: "/#founders" },
 ] as const;
 

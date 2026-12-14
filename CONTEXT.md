@@ -20,7 +20,7 @@ Last updated: 2026-12-13 · ~34k lines of source across 174 files.
 
 Stack: Next.js 15 App Router · React 19 · TS 5 (keep on 5.x) · Tailwind v4 (no config file,
 theme lives in CSS) · ESLint 9 flat · Drizzle + Postgres · runtime deps are only
-`lucide-react`, `drizzle-orm`, `pg`, plus — landing page only — `gsap` (ScrollTrigger + SplitText),
+`lucide-react`, `drizzle-orm`, `pg`, plus — landing page only — three `@fontsource-variable/*`
 `lenis` and three `@fontsource-variable/*` fonts.
 
 ```bash
@@ -724,32 +724,28 @@ and is import-free at runtime, so `tests/adapt.test.mjs` pins every channel and 
 `LISTS` — used only by `MemoryRepository` for demo mode and by the tests that pin their figures.)
 
 ### Landing page — `app/page.tsx` + `app/landing.css` + `components/landing/`
-The `/` route: nav → hero → problem (three cards) → engine (pinned Plan / Execute / Learn growth
-loop) → intelligence (signal infrastructure: sources → engine → pipeline output) → trust (five checks + warm-up) →
-fit → FAQ (five objections) → founder-call CTA → footer wordmark. **Each claim appears once**: an
-audit (2026-12-13) cut Signals, How it works, Workspace and Principles, which repeated the engine
-and safety stories. **Positioning: an AI growth engineer** ("You set the strategy. It runs the
-growth.") in growth / strategy / persona / pipeline language, not leads or outbound. The vision
-runs ahead of the product, so unbuilt capabilities (ICP-built audiences, AI-drafted messages,
-pattern learning — there is no LLM in the codebase) carry an `.lp-dev` "In development" label and
-the FAQ says what is live; remove a label when the capability ships. Its own design system: warm paper / night / one lime accent; Schibsted
-Grotesk (sans), Fraunces italic (the "turn" in each headline), Martian Mono (labels).
+The `/` route, in the design language of a reference the user supplied ("The Loop"): near-black,
+one continuous scroll story, one action. Header → **the loop** (one sticky, scroll-driven 2D
+canvas: Brief → Plan → Execute → Improve) → the five agents → a four-column trust strip → one
+closing CTA → a slim footer. **One primary action everywhere: Book a demo** (nav, header, the
+loop's chapter pill, closing section); the founders' Calendly is a quiet text link under the last
+button. Positioning: an AI growth engineer ("You set the strategy. It runs the growth."). Earlier
+versions (shader hero, pinned GSAP story, signal mesh, FAQ…) were replaced at the user's request
+("no unnecessary, clear story, clear CTA") — they are in git history (commit 3ba4106).
 
 | File | What |
 |---|---|
-| `app/page.tsx` (52L) | imports the fonts + `landing.css`, renders the sections inside `<div class="lp">` |
-| `app/landing.css` (480L) | every token and rule, scoped to `.lp`; Lenis's `html.lenis` rules; `.js`-gated reveal states; reduced-motion block |
-| `components/landing/Sections.tsx` (~710L) | all sections (incl. `Intelligence`), **server components**; motion attaches via `data-*` hooks |
-| `components/landing/Screens.tsx` (~290L) | product screens in HTML/SVG: hero board, **strategy engine** (four inputs → agent → a plan written for one person, with a "because" per step; 640×460, scaled by `--s`; tagged In development), inbox, analytics — each tagged demo data |
-| `components/landing/Motion.tsx` (357L) | the only animation code: Lenis + GSAP/ScrollTrigger/SplitText, pinned Build/Run/Learn story (desktop), scrubbed reveals; full teardown on unmount |
-| `components/landing/SignalMesh.tsx` (~270L, client) | the Intelligence section's signal-infrastructure diagram: 7 source columns (each tile Live / In development / Planned), wires drawn in px from layout offsets with SVG `animateMotion` packets, the engine chip, pipeline output and live-analytics pill |
-| `components/landing/Shader.tsx` (204L) | raw WebGL1 contour-map + flight-path shader (hero and final CTA); adaptive resolution, pauses off-screen |
-| `components/landing/Nav.tsx` (95L) · `links.ts` · `Mark.tsx` | own nav (not the glass `Navbar`), anchor list shared with the footer, lime logo mark |
+| `app/page.tsx` (35L) | fonts + `landing.css`; Nav → Header → Loop → Agents → Trust → FinalCta → Footer inside `<div class="lp">` |
+| `app/landing.css` (192L) | every token and rule, scoped to `.lp`; `.js`-gated reveal; reduced-motion block |
+| `components/landing/Loop.tsx` (734L, client) | the canvas story: strands converge into "Your strategy" → the engine hub spokes out to five agents that type live decisions → ~760 touches fan out, cluster by channel, sort into Mon–Fri rows → collapse into a reply-rate line that rises (labelled Illustrative, no numbers). Progress is read from the 760vh section and eased each frame; DOM overlays carry the stage titles, legend, hover card (says Demo data) and the chapter pill |
+| `components/landing/story.ts` (46L) | `CATS` and `AGENTS` (name, role, colour, `dev` flag, example decisions), shared by the canvas and the agents grid |
+| `components/landing/Home.tsx` (139L) | server sections: `Header`, `Agents` (Live / In development chip per agent), `Trust`, `FinalCta` (`#founders`), `Footer` |
+| `components/landing/Nav.tsx` (31L) · `Reveal.tsx` (30L) · `Mark.tsx` | logo + one CTA; IntersectionObserver fade-up for `[data-reveal]`; lime logo mark |
 
 ### Marketing (classic) — `components/` + `app/`
 The previous landing page now renders at **`/classic`** (`app/classic/page.tsx`); `/book-demo`,
 `/login` and `/signup` still use this system. `lib/site.ts` `NAV_LINKS` point at the new `/`
-anchors (`#engine`, `#intelligence`, `#faq`, `#founders`).
+anchors (`#loop`, `#agents`, `#founders`).
 `Hero.tsx` (321L, pinned scroll-driven card merge) · `Journey.tsx` (383L) ·
 `WorkflowLibrary.tsx` (440L) · `UntangleFlow.tsx` (212L, rAF-driven untangle) ·
 `WhyFlightpath.tsx` · `FounderBooker.tsx` (468L, preferred-time request, **not** availability) ·
@@ -784,7 +780,7 @@ namespaces, no parameter properties).
 | Swap the database | implement `Repository`, return it from `getRepository()`. Nothing else. |
 | Change the schema | edit `lib/db/schema.ts` → `npm run db:generate` → review the SQL → `npm run db:migrate`. Never hand-write a migration or `db:push`. |
 | Make another screen live | copy the Audiences pattern: `api.*` in a `useEffect`, map through `lib/app/adapt.ts`, server-side filters, optimistic writes with rollback |
-| Change the landing page (`/`) | copy/sections in `components/landing/Sections.tsx`, product screens in `Screens.tsx`, every animation in `Motion.tsx` (hook it by a `data-*` attribute — sections stay server components), tokens at the top of `app/landing.css`. A new nav anchor goes in `components/landing/links.ts` |
+| Change the landing page (`/`) | the story's stage titles, timings and drawing in `components/landing/Loop.tsx`; agents in `story.ts` (flip `dev` when one ships); static sections in `Home.tsx`; tokens at the top of `app/landing.css`. Keep one primary action (Book a demo) |
 | Re-theme marketing | `:root` in `app/globals.css` + `@theme inline`. Grep `rgb(` and `pipSvg.ts` for hardcoded brand colours. |
 | Re-theme workspace | the `.ws-root` token block at the top of `app/workspace.css`, and its `@theme inline` mapping right below it. Tokens are **never** on `:root` (that would repaint the marketing pages, which share the document) and components never carry hex — see §5. |
 | Add a glass surface (marketing only) | selector list in `globals.css`'s glass-skin block **AND** `SiteGlass.tsx`'s lens/specular lists. Miss one → renders flat. The workspace has no glass surfaces any more — see §5. |
@@ -826,18 +822,11 @@ namespaces, no parameter properties).
   unscoped landing rule would leak into `/book-demo`.
 - Element resets inside `.lp` must use `:where(.lp) a` — `.lp a` (0,1,1) beat `.lp-cta`'s colour
   and made every button label invisible.
-- GSAP `from()` on a **CSS custom property** (`--h`) tweened to its own start value: use
-  `fromTo()` with the target in a `data-*` attribute.
-- Lenis is created and destroyed by `Motion.tsx`; `html { scroll-behavior: smooth }` in globals
-  fights it, so `landing.css` sets `.lenis.lenis-smooth { scroll-behavior: auto !important }`.
-  Anchor links go through Lenis's `anchors` option (offset −84 for the fixed nav).
-- `SignalMesh` measures wire endpoints with `offsetLeft/Top` walked up to the card, not `getBoundingClientRect`: the `data-stagger` reveal translates the columns by 48px while they animate in, and wires measured then pointed at the wrong place.
-- The Plan / Execute / Learn switcher follows the pinned timeline's own labels (`tl.labels.run` / `.learn`), not fixed thirds — the Plan beat's animation is longer than the others, so thirds switched the label before the screen changed.
-- The pinned section (`[data-story]`) only pins at ≥1024px via
-  `gsap.matchMedia`; below that they stack (`.lp-stack` uses `display: contents` + `order` so text
-  and screen interleave). Without JS the stacked layout is what renders.
-- Headless Chromium renders WebGL in software; `Shader.tsx` lowers its resolution when frames run
-  slow. Keep the shader cheap (5-octave fbm, one pass).
+- `Loop.tsx` reads progress from the section's own rect every frame, so it needs native scrolling —
+  no smooth-scroll library (Lenis was removed with GSAP). The chapter pill uses `window.scrollTo`.
+- Canvas text uses the `@fontsource` family names (`"Schibsted Grotesk Variable"`, `"Martian Mono
+  Variable"`); `layout()` reruns on `document.fonts.ready`, or the first frames measure fallback widths.
+- Headless Chromium is slow at full-canvas compositing; record walkthroughs from `next start`, not dev.
 
 **Build/dev**
 - **Never `npm run build` while `next dev` runs.** Both write `.next/`; it corrupts the cache
